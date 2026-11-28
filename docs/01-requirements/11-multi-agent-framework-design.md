@@ -4,6 +4,7 @@
 
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|----------|--------|
+| 2026-11-28 | v0.17 | Web：备用工人从成员多选 | orjrs |
 | 2026-11-28 | v0.16 | 工人失败自动换人：worker_auto_handoff + fallback 名单 | orjrs |
 | 2026-11-27 | v0.15 | Team 节点亦写入/接 last_agent_content | orjrs |
 | 2026-11-27 | v0.14 | LLM 亦写入 last_agent_content 串联下游 | orjrs |
@@ -20,6 +21,12 @@
 | 2026-11-23 | v0.3 | M2 起步：POST /teams/:id/chat + delegate/handoff 工具 | orjrs |
 | 2026-11-23 | v0.2 | M1 起步：agent_teams 表 + Team CRUD + RunState/handoff 原语 | orjrs |
 | 2026-11-23 | v0.1 | 立项：模式分层、与现有工作流关系、参考来源、分期不做清单 | orjrs |
+
+## [变更] 备用工人成员多选（2026-11-28）
+
+- **变更原因**：手填 Agent ID 易错
+- **已落地**：Web 开启自动换人后从工人成员多选备用名单
+- **代码**：跨仓 `pages/teams`；前端设计 v1.244
 
 ## [变更] 工人失败自动换人（2026-11-28）
 

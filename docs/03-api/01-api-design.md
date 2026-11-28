@@ -4,6 +4,7 @@
 
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|----------|--------|
+| 2026-11-28 | v1.109 | 画布 Team 节点 goal → last_team_goal | orjrs |
 | 2026-11-28 | v1.108 | Team：worker_auto_handoff + fallback 名单（默认关） | orjrs |
 | 2026-11-28 | v1.107 | 知识库 visibility=org：本站可读、仅所有者可写 | orjrs |
 | 2026-11-27 | v1.106 | debug 可选 seed_execution_id 灌入上游输出 | orjrs |
@@ -352,6 +353,12 @@
 - **接口**：`POST /api/v1/teams/:id/run`（`task`/`goal`/`run_state`；不落 chat）
 - **工作流**：节点类型 `team`（config：`team_id`、`task`/`prompt`、`goal`）；输出含 `content`、`run_state`
 - **代码**：`app/team/handler.go`、`orchestration/team/run.go`、`engine/nodes/team.go`
+
+## [变更] 画布 Team 节点 goal / last_team_goal（2026-11-28）
+
+- **变更原因**：节点 config 已有 `goal`，未写出结果变量；Web 抽屉此前未配
+- **行为**：`goal` 支持 `{{变量}}`；非空时写执行变量 `last_team_goal`；输出含 `goal`
+- **代码**：`engine/nodes/team.go`；跨仓工作流抽屉
 
 ## [变更] 工人失败自动换人（2026-11-28）
 

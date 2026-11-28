@@ -4,6 +4,7 @@
 
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|----------|--------|
+| 2026-11-28 | v1.247 | 画布 Team 可配总目标；写 last_team_goal | orjrs |
 | 2026-11-28 | v1.246 | 小队预览总目标与步数/深度用量 | orjrs |
 | 2026-11-28 | v1.245 | 小队预览展示自动换人成功提示 | orjrs |
 | 2026-11-28 | v1.244 | 小队备用工人改为成员多选 | orjrs |
@@ -1134,6 +1135,12 @@
 - **变更原因**：`config.max_depth` / `max_steps` 仅后端默认，产品不可改
 - **变更后**：新建可填；列表「限额」弹窗改深度/步数/失败重试；卡片 meta 展示
 - **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 画布 Team 总目标 / last_team_goal（2026-11-28）
+
+- **变更原因**：引擎已支持 `config.goal`，抽屉未暴露；下游难引用展开后目标
+- **变更后**：小队节点可填总目标（`{{变量}}`）；成功写 `last_team_goal`；§11 / §11.1
+- **包含代码**：跨仓 `pages/workflows/[id].vue`、`workflowNodeSettings`；`engine/nodes/team.go`
 
 ## [变更] 小队预览总目标与用量（2026-11-28）
 
@@ -2456,7 +2463,7 @@ Mobile 问题记入 backlog，**不阻断** Web 主路径合并。
 | `end` | 是 | 「流程结束」 | （仅名称） |
 | `llm` | 是 | 模型名；流式 / t= / maxN | **model**（ID 或 `{{变量}}`）、systemPrompt、prompt（`{{变量}}`；空接 `last_agent_content`）、llmStream、temperature / maxTokens（数字或 `{{变量}}`；空/0 跟模型默认）；成功写 `last_agent_content` 与 `last_llm_model`/`tokens`/`latency_ms` |
 | `agent` | 是 | 智能体名 | **agentId**（ID 或 `{{变量}}`）、prompt（`{{变量}}`；空接 `last_agent_content` / 流程输入）；成功写 `last_agent_content` / `last_agent_id` |
-| `team` | 是 | 小队名 | **teamId**（ID 或 `{{变量}}`）、prompt/task（`{{变量}}`；空接 `last_agent_content`）；成功写 `last_agent_content` / `last_team_id` |
+| `team` | 是 | 小队名 | **teamId**（ID 或 `{{变量}}`）、prompt/task（`{{变量}}`；空接 `last_agent_content`）、**teamGoal**/goal（可选 `{{变量}}`）；成功写 `last_agent_content` / `last_team_id` / `last_team_goal`（有目标时） |
 | `search` | 是 | 库名 · 模式 · topK | **knowledgeBaseId**（ID 或 `{{变量}}`）、query（`{{变量}}`；空接 input/last_agent_content）、**searchMode**（semantic/keyword/hybrid 或 `{{变量}}`；空跟库）、topK / minScore / hybridSemanticWeight（数字或 `{{变量}}`；空跟库）、**rerankProviderId**（ID 或 `{{变量}}`；空跟库）、覆盖项；结果写 `last_search_context`/`query`/`total`/`kb_id`/`mode`/`rerank_provider_id` |
 | `subflow` | 是 | 嵌套工作流名 · 自定义入参 | **subflowWorkflowId**（ID 或 `{{变量}}`；禁自身；最多 3 层）；可选 `input` JSON（`{{变量}}`）；结果写 `last_subflow_output` / `last_subflow_workflow_id`（有 content 兼写 `last_agent_content`） |
 | `condition` | 是 | 字段 运算符 值 | **conditionField**（`{{变量}}` 展开为字段名）、**operator**（`==`/contains…或 `{{变量}}`）、value（`{{变量}}`）、description；须真/假出边；结果写 `last_condition_result`/`branch`/`field`/`operator` |
@@ -2480,6 +2487,7 @@ Mobile 问题记入 backlog，**不阻断** Web 主路径合并。
 | `last_agent_content` | llm / agent / team / subflow | 文本输出；subflow 仅当结果含 content |
 | `last_agent_id` | agent / team | Agent ID；Team 写活跃成员 |
 | `last_team_id` | team | 小队 ID |
+| `last_team_goal` | team | 展开后的总目标；未填不写 |
 | `last_llm_model` | llm | 实际模型名 |
 | `last_llm_tokens` | llm | 总 token |
 | `last_llm_latency_ms` | llm | 延迟毫秒 |

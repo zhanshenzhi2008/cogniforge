@@ -159,6 +159,9 @@ func (e *TeamNodeExecutor) Execute(ctx *core.ExecutionContext, config json.RawMe
 		ctx.SetVariable("last_agent_content", content)
 	}
 	ctx.SetVariable("last_team_id", teamID)
+	if goal != "" {
+		ctx.SetVariable("last_team_goal", goal)
+	}
 	if active != "" {
 		ctx.SetVariable("last_agent_id", active)
 	}
@@ -173,6 +176,7 @@ func (e *TeamNodeExecutor) Execute(ctx *core.ExecutionContext, config json.RawMe
 		"team_id":         teamID,
 		"active_agent_id": active,
 		"task":            task,
+		"goal":            goal,
 		"content":         content,
 		"response":        content,
 		"model":           modelOut,

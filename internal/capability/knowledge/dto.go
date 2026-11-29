@@ -66,6 +66,10 @@ type UpdateKBRequest struct {
 	RerankProviderHybrid     *string  `json:"rerank_provider_hybrid"`
 	Visibility               string   `json:"visibility"`
 	Status                   string   `json:"status"`
+	EffectiveAt              *time.Time `json:"effective_at,omitempty"`
+	ExpireAt                 *time.Time `json:"expire_at,omitempty"`
+	ClearEffective           bool       `json:"clear_effective,omitempty"`
+	ClearExpire              bool       `json:"clear_expire,omitempty"`
 }
 
 // ParseOptions 上传/预览分段参数

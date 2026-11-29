@@ -1049,6 +1049,16 @@ func (s *KnowledgeService) searchableDocIDs(
 	if includeDrafts && ignoreValidity && !enforceSecurity {
 		return nil
 	}
+	now := time.Now()
+	if !ignoreValidity {
+		var kb model.KnowledgeBase
+		if err := s.db.WithContext(ctx).Select("id", "effective_at", "expire_at").Where("id = ?", kbID).First(&kb).Error; err != nil {
+			return map[string]bool{}
+		}
+		if !kb.IsWithinValidityWindow(now) {
+			return map[string]bool{}
+		}
+	}
 	var docs []model.Document
 	q := s.db.WithContext(ctx).Where("knowledge_base_id = ?", kbID)
 	if !includeDrafts {
@@ -1059,7 +1069,6 @@ func (s *KnowledgeService) searchableDocIDs(
 	if err := q.Find(&docs).Error; err != nil {
 		return map[string]bool{}
 	}
-	now := time.Now()
 	out := make(map[string]bool, len(docs))
 	for i := range docs {
 		d := &docs[i]
@@ -1305,6 +1314,18 @@ func applyUpdateParseDefaults(kb *model.KnowledgeBase, req *UpdateKBRequest) {
 	}
 	if req.Visibility != "" {
 		kb.Visibility = normalizeVisibility(req.Visibility)
+	}
+	if req.ClearEffective {
+		kb.EffectiveAt = nil
+	} else if req.EffectiveAt != nil {
+		t := *req.EffectiveAt
+		kb.EffectiveAt = &t
+	}
+	if req.ClearExpire {
+		kb.ExpireAt = nil
+	} else if req.ExpireAt != nil {
+		t := *req.ExpireAt
+		kb.ExpireAt = &t
 	}
 }
 

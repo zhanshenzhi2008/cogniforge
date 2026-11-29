@@ -65,15 +65,32 @@ type KnowledgeBase struct {
 	// 可见性：private=仅所有者；org=本部署全体登录用户可读（仅所有者可写；非部门/组织表）
 	Visibility string `gorm:"type:varchar(32);default:'private'" json:"visibility"`
 	Status     string `gorm:"type:varchar(50);default:'active'" json:"status"`
-	Metadata   JSONBMap       `gorm:"type:jsonb" json:"metadata"`
-	DocCount   int            `gorm:"default:0" json:"doc_count"` // 文档数量
-	CreatedAt  time.Time      `json:"created_at"`
-	UpdatedAt  time.Time      `json:"updated_at"`
-	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+	// 库级生效窗（空=不限制）；与文档 effective/expire AND
+	EffectiveAt *time.Time `json:"effective_at,omitempty"`
+	ExpireAt    *time.Time `json:"expire_at,omitempty"`
+	Metadata    JSONBMap       `gorm:"type:jsonb" json:"metadata"`
+	DocCount    int            `gorm:"default:0" json:"doc_count"` // 文档数量
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 func (KnowledgeBase) TableName() string {
 	return "knowledge_bases"
+}
+
+// IsWithinValidityWindow 库级时间窗；两侧空表示不限制
+func (kb *KnowledgeBase) IsWithinValidityWindow(now time.Time) bool {
+	if kb == nil {
+		return false
+	}
+	if kb.EffectiveAt != nil && now.Before(*kb.EffectiveAt) {
+		return false
+	}
+	if kb.ExpireAt != nil && !now.Before(*kb.ExpireAt) {
+		return false
+	}
+	return true
 }
 
 // 文档业务生命周期（与解析流水 status 分开）

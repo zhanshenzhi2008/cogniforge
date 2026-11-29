@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -493,6 +494,43 @@ func TestSearchByUser_EmptyAllowlistSkipsRAG(t *testing.T) {
 	assert.Empty(t, resp.Results)
 	assert.Equal(t, 0, resp.Total)
 
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+}
+
+func TestSearchableDocIDs_KBValidityWindow(t *testing.T) {
+	requireDB(t)
+
+	userID := "test_kb_window"
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+
+	service := NewKnowledgeService(nil)
+	kb, err := service.CreateKnowledgeBase(userID, &CreateKBRequest{Name: "Window KB"})
+	require.NoError(t, err)
+
+	past := time.Now().Add(-2 * time.Hour)
+	_, err = service.UpdateKnowledgeBase(userID, kb.ID, &UpdateKBRequest{ExpireAt: &past})
+	require.NoError(t, err)
+
+	doc := model.Document{
+		ID: "doc_win_1", KnowledgeBaseID: kb.ID, UserID: userID,
+		Name: "ok", FileName: "ok.txt", FileType: "txt", FilePath: "/tmp/x",
+		Status: "completed", LifecycleStatus: model.DocLifecyclePublished,
+		SecurityLevel: model.DocSecurityInternal,
+	}
+	require.NoError(t, database.DB.Create(&doc).Error)
+
+	allowed := service.searchableDocIDs(t.Context(), kb.ID, false, false, "", false)
+	assert.Empty(t, allowed)
+
+	allowedIgnore := service.searchableDocIDs(t.Context(), kb.ID, false, true, "", false)
+	assert.True(t, allowedIgnore[doc.ID])
+
+	_, err = service.UpdateKnowledgeBase(userID, kb.ID, &UpdateKBRequest{ClearExpire: true})
+	require.NoError(t, err)
+	allowedAgain := service.searchableDocIDs(t.Context(), kb.ID, false, false, "", false)
+	assert.True(t, allowedAgain[doc.ID])
+
+	database.DB.Where("id = ?", doc.ID).Delete(&model.Document{})
 	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
 }
 

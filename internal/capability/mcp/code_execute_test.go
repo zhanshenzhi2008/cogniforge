@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -118,4 +119,58 @@ func TestCodeDockerImage_SandboxOverridesPyAndJS(t *testing.T) {
 	assert.Equal(t, "ghcr.io/example/cogniforge-sandbox:latest", codeDockerImage("python"))
 	assert.Equal(t, "ghcr.io/example/cogniforge-sandbox:latest", codeDockerImage("javascript"))
 	assert.Equal(t, codeDockerGoImg, codeDockerImage("go"))
+}
+
+func TestResolveSeccompProfile_Off(t *testing.T) {
+	t.Setenv("CODE_EXECUTE_SECCOMP_PROFILE", "off")
+	assert.Equal(t, "", resolveSeccompProfile())
+}
+
+func TestResolveSeccompProfile_DefaultFile(t *testing.T) {
+	t.Setenv("CODE_EXECUTE_SECCOMP_PROFILE", "")
+	// 从仓库根跑测试时可找到 configs/…
+	cwd, _ := os.Getwd()
+	t.Cleanup(func() { _ = os.Chdir(cwd) })
+	// 测试包在 internal/...，向上找到含 configs 的根
+	root := cwd
+	for i := 0; i < 6; i++ {
+		if _, err := os.Stat(filepath.Join(root, "configs/seccomp/code-execute.json")); err == nil {
+			_ = os.Chdir(root)
+			p := resolveSeccompProfile()
+			require.NotEmpty(t, p)
+			assert.True(t, filepath.IsAbs(p))
+			assert.Contains(t, p, "code-execute.json")
+			return
+		}
+		root = filepath.Dir(root)
+	}
+	t.Skip("configs/seccomp/code-execute.json not found from test cwd")
+}
+
+func TestBuildDockerCodeCommand_IncludesSeccomp(t *testing.T) {
+	if _, err := exec.LookPath("docker"); err != nil {
+		t.Skip("docker CLI not installed")
+	}
+	t.Setenv("CODE_EXECUTE_SECCOMP_PROFILE", "")
+	cwd, _ := os.Getwd()
+	t.Cleanup(func() { _ = os.Chdir(cwd) })
+	root := cwd
+	found := false
+	for i := 0; i < 6; i++ {
+		if _, err := os.Stat(filepath.Join(root, "configs/seccomp/code-execute.json")); err == nil {
+			_ = os.Chdir(root)
+			found = true
+			break
+		}
+		root = filepath.Dir(root)
+	}
+	if !found {
+		t.Skip("seccomp profile missing")
+	}
+	dir := t.TempDir()
+	cmd, err := buildDockerCodeCommand(context.Background(), "python", "print(1)", dir)
+	require.NoError(t, err)
+	joined := strings.Join(cmd.Args, " ")
+	assert.Contains(t, joined, "seccomp=")
+	assert.Contains(t, joined, "code-execute.json")
 }

@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.54 | code_execute 钉自定义 seccomp（configs/seccomp/code-execute.json） | orjrs |
 | 2026-11-29 | v1.53 | code_execute 沙箱镜像 Dockerfile.sandbox + CD 推 GHCR | orjrs |
 | 2026-11-29 | v1.52 | 工作流执行 SSE 经 Redis Pub/Sub 跨副本 | orjrs |
 | 2026-11-29 | v1.51 | code_execute docker：cap-drop ALL / no-new-privileges / tmpfs | orjrs |
@@ -47,6 +48,13 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] code_execute 自定义 seccomp（2026-11-29）
+
+- **原因**：宿主机 Docker 默认 seccomp 版本可能漂移
+- **落地**：`configs/seccomp/code-execute.json`（钉 moby v27.3.1 default）；`docker run --security-opt seccomp=<abs>`
+- **运维**：镜像已含 `/app/configs/seccomp/`；`CODE_EXECUTE_SECCOMP_PROFILE=off` 可关；自定义路径可覆盖
+- **不要**：设 `seccomp=unconfined`
 
 ## [变更] code_execute 沙箱镜像 CD（2026-11-29）
 

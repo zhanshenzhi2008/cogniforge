@@ -21,7 +21,7 @@
 
 ## Next
 
-- **code_execute 自定义 seccomp profile**（沙箱镜像 CD 已落地）
+- （暂空：Now 两项仍为线上冒烟/PDF 验收 blocked；有新行为缺口再挂）
 
 ## Later
 
@@ -38,6 +38,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- code_execute 自定义 seccomp（钉 moby default 基线）（2026-11-29）
 - code_execute 沙箱镜像 CD（`cogniforge-sandbox` GHCR）（2026-11-29）
 - 画布 LLM token 增量 SSE（delta 事件 + 前端追加）（2026-11-29）
 - 工作流执行 SSE Redis 总线（多副本 Pub/Sub）（2026-11-29）

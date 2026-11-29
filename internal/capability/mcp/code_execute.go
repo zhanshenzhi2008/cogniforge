@@ -290,10 +290,39 @@ func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*e
 		"--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
 		"-v", dir + ":/work",
 		"-w", "/work",
-		img,
 	}
+	if profile := resolveSeccompProfile(); profile != "" {
+		args = append(args, "--security-opt", "seccomp="+profile)
+	}
+	args = append(args, img)
 	args = append(args, runArgs...)
 	return exec.CommandContext(ctx, dockerBin, args...), nil
+}
+
+// resolveSeccompProfile 返回绝对路径；off/空且无默认文件时返回 ""（用 daemon 默认）。
+func resolveSeccompProfile() string {
+	raw := strings.TrimSpace(os.Getenv("CODE_EXECUTE_SECCOMP_PROFILE"))
+	if strings.EqualFold(raw, "off") || raw == "0" || strings.EqualFold(raw, "false") {
+		return ""
+	}
+	candidates := []string{}
+	if raw != "" {
+		candidates = append(candidates, raw)
+	}
+	candidates = append(candidates,
+		"/app/configs/seccomp/code-execute.json",
+		"configs/seccomp/code-execute.json",
+	)
+	for _, p := range candidates {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			abs, err := filepath.Abs(p)
+			if err != nil {
+				return p
+			}
+			return abs
+		}
+	}
+	return ""
 }
 
 func lookFirst(names ...string) (string, error) {

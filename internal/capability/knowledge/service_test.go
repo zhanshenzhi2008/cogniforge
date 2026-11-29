@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -458,4 +459,127 @@ func TestEnsureUploadDir(t *testing.T) {
 
 	// Clean up
 	os.RemoveAll("uploads")
+}
+
+func TestDocIDAllowlist(t *testing.T) {
+	assert.Nil(t, docIDAllowlist(nil))
+	assert.Empty(t, docIDAllowlist(map[string]bool{}))
+	ids := docIDAllowlist(map[string]bool{"a": true, "": true, "b": false})
+	assert.Equal(t, []string{"a"}, ids)
+}
+
+func TestSearchRequest_DocumentIDsJSON(t *testing.T) {
+	raw, err := json.Marshal(&SearchRequest{Query: "q", DocumentIDs: []string{"d1", "d2"}})
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"document_ids":["d1","d2"]`)
+
+	rawOmit, err := json.Marshal(&SearchRequest{Query: "q"})
+	require.NoError(t, err)
+	assert.NotContains(t, string(rawOmit), "document_ids")
+}
+
+func TestSearchByUser_EmptyAllowlistSkipsRAG(t *testing.T) {
+	requireDB(t)
+
+	userID := "test_kb_pushdown_empty"
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+
+	// pythonClient=nil：若误调 RAG 会 panic；空库 allowlist 应短路
+	service := NewKnowledgeService(nil)
+	kb, err := service.CreateKnowledgeBase(userID, &CreateKBRequest{Name: "Pushdown Empty"})
+	require.NoError(t, err)
+
+	resp, err := service.SearchByUser(t.Context(), userID, kb.ID, &SearchRequest{Query: "anything", TopK: 5})
+	require.NoError(t, err)
+	assert.Empty(t, resp.Results)
+	assert.Equal(t, 0, resp.Total)
+
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+}
+
+func TestSearchableDocIDs_KBValidityWindow(t *testing.T) {
+	requireDB(t)
+
+	userID := "test_kb_window"
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+
+	service := NewKnowledgeService(nil)
+	kb, err := service.CreateKnowledgeBase(userID, &CreateKBRequest{Name: "Window KB"})
+	require.NoError(t, err)
+
+	past := time.Now().Add(-2 * time.Hour)
+	_, err = service.UpdateKnowledgeBase(userID, kb.ID, &UpdateKBRequest{ExpireAt: &past})
+	require.NoError(t, err)
+
+	doc := model.Document{
+		ID: "doc_win_1", KnowledgeBaseID: kb.ID, UserID: userID,
+		Name: "ok", FileName: "ok.txt", FileType: "txt", FilePath: "/tmp/x",
+		Status: "completed", LifecycleStatus: model.DocLifecyclePublished,
+		SecurityLevel: model.DocSecurityInternal,
+	}
+	require.NoError(t, database.DB.Create(&doc).Error)
+
+	allowed := service.searchableDocIDs(t.Context(), kb.ID, false, false, "", false)
+	assert.Empty(t, allowed)
+
+	allowedIgnore := service.searchableDocIDs(t.Context(), kb.ID, false, true, "", false)
+	assert.True(t, allowedIgnore[doc.ID])
+
+	_, err = service.UpdateKnowledgeBase(userID, kb.ID, &UpdateKBRequest{ClearExpire: true})
+	require.NoError(t, err)
+	allowedAgain := service.searchableDocIDs(t.Context(), kb.ID, false, false, "", false)
+	assert.True(t, allowedAgain[doc.ID])
+
+	database.DB.Where("id = ?", doc.ID).Delete(&model.Document{})
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+}
+
+func TestDownloadDocument_ClearanceAndMissingFile(t *testing.T) {
+	requireDB(t)
+
+	userID := "test_kb_download"
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+	database.DB.Where("id = ?", userID).Delete(&model.User{})
+	require.NoError(t, database.DB.Create(&model.User{
+		ID: userID, Name: userID, Email: userID + "@t.local", Password: "x", Role: "user", Status: "active",
+		MaxSecurityLevel: model.DocSecurityInternal,
+	}).Error)
+
+	service := NewKnowledgeService(nil)
+	kb, err := service.CreateKnowledgeBase(userID, &CreateKBRequest{Name: "Download KB"})
+	require.NoError(t, err)
+
+	tmp, err := os.CreateTemp("", "cf-dl-*.txt")
+	require.NoError(t, err)
+	_, _ = tmp.WriteString("hello download")
+	require.NoError(t, tmp.Close())
+	t.Cleanup(func() { _ = os.Remove(tmp.Name()) })
+
+	doc := model.Document{
+		ID: "doc_dl_1", KnowledgeBaseID: kb.ID, UserID: userID,
+		Name: "policy", FileName: "policy.txt", FileType: "txt",
+		FilePath: tmp.Name(), Status: "completed",
+		LifecycleStatus: model.DocLifecyclePublished,
+		SecurityLevel:   model.DocSecuritySecret,
+	}
+	require.NoError(t, database.DB.Create(&doc).Error)
+
+	t.Setenv("KB_ENFORCE_SECURITY_LEVEL", "1")
+	_, err = service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.ErrorIs(t, err, ErrDownloadForbidden)
+
+	t.Setenv("KB_ENFORCE_SECURITY_LEVEL", "0")
+	file, err := service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "policy.txt", file.FileName)
+	assert.Equal(t, tmp.Name(), file.Path)
+
+	doc.FilePath = "/tmp/cf-missing-download-xyz"
+	require.NoError(t, database.DB.Save(&doc).Error)
+	_, err = service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.ErrorIs(t, err, ErrDownloadFileMissing)
+
+	database.DB.Where("id = ?", doc.ID).Delete(&model.Document{})
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+	database.DB.Where("id = ?", userID).Delete(&model.User{})
 }

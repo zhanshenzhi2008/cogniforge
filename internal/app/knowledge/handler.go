@@ -1,6 +1,7 @@
 package knowledge
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -149,6 +150,28 @@ func (h *KnowledgeHandler) GetDocument(c *gin.Context) {
 		return
 	}
 	response.Success(c, doc)
+}
+
+// DownloadDocument 下载原文件（密级开关开启时校验 clearance）
+func (h *KnowledgeHandler) DownloadDocument(c *gin.Context) {
+	userID := c.GetString("user_id")
+	kbID := c.Param("id")
+	docID := c.Param("docId")
+
+	file, err := h.service.DownloadDocument(userID, kbID, docID)
+	if err != nil {
+		if errors.Is(err, capkb.ErrDownloadForbidden) {
+			response.Forbidden(c, err.Error())
+			return
+		}
+		if errors.Is(err, capkb.ErrDownloadNotFound) || errors.Is(err, capkb.ErrDownloadFileMissing) {
+			response.NotFound(c, err.Error())
+			return
+		}
+		response.NotFound(c, err.Error())
+		return
+	}
+	c.FileAttachment(file.Path, file.FileName)
 }
 
 // UpdateDocumentContent 更新文本类文档正文
@@ -341,6 +364,7 @@ func (h *KnowledgeHandler) RegisterRoutes(rg *gin.RouterGroup) {
 		kbs.DELETE("/:id", h.DeleteKnowledgeBase)
 		kbs.GET("/:id/documents", h.ListDocuments)
 		kbs.GET("/:id/documents/:docId", h.GetDocument)
+		kbs.GET("/:id/documents/:docId/download", h.DownloadDocument)
 		kbs.PUT("/:id/documents/:docId/content", h.UpdateDocumentContent)
 		kbs.PUT("/:id/documents/:docId/lifecycle", h.UpdateDocumentLifecycle)
 		kbs.DELETE("/:id/documents/:docId", h.DeleteDocument)

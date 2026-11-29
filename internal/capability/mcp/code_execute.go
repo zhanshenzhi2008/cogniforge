@@ -16,9 +16,15 @@ const (
 	codeOutputMaxBytes = 100 * 1024
 	codeDefaultTimeout = 30
 	codeMaxTimeout     = 60
+
+	codeDockerMem   = "128m"
+	codeDockerCPUs  = "0.5"
+	codeDockerPIDs  = "64"
+	codeDockerPyImg = "python:3.12-slim"
+	codeDockerJSImg = "node:22-alpine"
 )
 
-// ExecuteSandboxedCode 本地子进程沙箱（与内置 MCP code_execute_* 同源；非完整容器隔离）
+// ExecuteSandboxedCode 沙箱执行（与内置 MCP code_execute_* 同源；backend=local|docker）
 func ExecuteSandboxedCode(language, code string, timeoutSec int) (map[string]interface{}, error) {
 	args := map[string]interface{}{"code": code}
 	if timeoutSec > 0 {
@@ -27,7 +33,32 @@ func ExecuteSandboxedCode(language, code string, timeoutSec int) (map[string]int
 	return NewBuiltInExecutor().codeExecute(language, args)
 }
 
-// codeExecute 在本地子进程沙箱中执行代码（超时截断；非完整容器隔离）
+func codeExecuteBackend() string {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv("CODE_EXECUTE_BACKEND")))
+	if v == "docker" {
+		return "docker"
+	}
+	return "local"
+}
+
+func codeDockerImage(language string) string {
+	switch language {
+	case "python":
+		if img := strings.TrimSpace(os.Getenv("CODE_EXECUTE_DOCKER_IMAGE_PYTHON")); img != "" {
+			return img
+		}
+		return codeDockerPyImg
+	case "javascript", "js", "node":
+		if img := strings.TrimSpace(os.Getenv("CODE_EXECUTE_DOCKER_IMAGE_NODE")); img != "" {
+			return img
+		}
+		return codeDockerJSImg
+	default:
+		return ""
+	}
+}
+
+// codeExecute 在沙箱中执行代码（超时截断；docker 后端为可选强隔离）
 func (e *BuiltInExecutor) codeExecute(language string, args map[string]interface{}) (map[string]interface{}, error) {
 	if os.Getenv("CODE_EXECUTE_DISABLED") == "1" || strings.EqualFold(os.Getenv("CODE_EXECUTE_DISABLED"), "true") {
 		return map[string]interface{}{
@@ -68,17 +99,21 @@ func (e *BuiltInExecutor) codeExecute(language string, args map[string]interface
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutSec)*time.Second)
 	defer cancel()
 
-	cmd, err := buildCodeCommand(ctx, language, code, dir)
+	backend := codeExecuteBackend()
+	cmd, err := buildCodeCommand(ctx, backend, language, code, dir)
 	if err != nil {
 		return map[string]interface{}{
 			"language": language,
 			"output":   err.Error(),
 			"status":   "error",
+			"backend":  backend,
 		}, nil
 	}
-	cmd.Dir = dir
-	// 收紧环境：不继承敏感变量以外的业务密钥（仍保留 PATH 等基础）
-	cmd.Env = sandboxEnv()
+	if backend == "local" {
+		cmd.Dir = dir
+		// 收紧环境：不继承敏感变量以外的业务密钥（仍保留 PATH 等基础）
+		cmd.Env = sandboxEnv()
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -117,10 +152,18 @@ func (e *BuiltInExecutor) codeExecute(language string, args map[string]interface
 		"status":     status,
 		"exit_code":  exitCode,
 		"elapsed_ms": elapsed,
+		"backend":    backend,
 	}, nil
 }
 
-func buildCodeCommand(ctx context.Context, language, code, dir string) (*exec.Cmd, error) {
+func buildCodeCommand(ctx context.Context, backend, language, code, dir string) (*exec.Cmd, error) {
+	if backend == "docker" {
+		return buildDockerCodeCommand(ctx, language, code, dir)
+	}
+	return buildLocalCodeCommand(ctx, language, code, dir)
+}
+
+func buildLocalCodeCommand(ctx context.Context, language, code, dir string) (*exec.Cmd, error) {
 	switch strings.ToLower(language) {
 	case "python":
 		bin, err := lookFirst("python3", "python")
@@ -168,6 +211,55 @@ func buildCodeCommand(ctx context.Context, language, code, dir string) (*exec.Cm
 	default:
 		return nil, fmt.Errorf("不支持的语言: %s", language)
 	}
+}
+
+// buildDockerCodeCommand 用官方 slim/alpine 镜像跑脚本；无网络、限内存/CPU/pids。
+func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*exec.Cmd, error) {
+	lang := strings.ToLower(language)
+	var scriptName string
+	var runArgs []string
+	switch lang {
+	case "python":
+		scriptName = "main.py"
+		if err := os.WriteFile(filepath.Join(dir, scriptName), []byte(code), 0o600); err != nil {
+			return nil, err
+		}
+		runArgs = []string{"python", "-I", "-B", "/work/" + scriptName}
+	case "javascript", "js", "node":
+		lang = "javascript"
+		scriptName = "main.js"
+		if err := os.WriteFile(filepath.Join(dir, scriptName), []byte(code), 0o600); err != nil {
+			return nil, err
+		}
+		runArgs = []string{"node", "/work/" + scriptName}
+	case "go":
+		return nil, fmt.Errorf("docker 后端暂不支持 go，请设 CODE_EXECUTE_BACKEND=local 或改用 python/javascript")
+	default:
+		return nil, fmt.Errorf("不支持的语言: %s", language)
+	}
+
+	dockerBin, err := lookFirst("docker")
+	if err != nil {
+		return nil, fmt.Errorf("CODE_EXECUTE_BACKEND=docker 但未找到 docker CLI：%w", err)
+	}
+
+	img := codeDockerImage(lang)
+	if img == "" {
+		return nil, fmt.Errorf("无可用 docker 镜像: %s", language)
+	}
+
+	args := []string{
+		"run", "--rm",
+		"--network", "none",
+		"--memory", codeDockerMem,
+		"--cpus", codeDockerCPUs,
+		"--pids-limit", codeDockerPIDs,
+		"-v", dir + ":/work",
+		"-w", "/work",
+		img,
+	}
+	args = append(args, runArgs...)
+	return exec.CommandContext(ctx, dockerBin, args...), nil
 }
 
 func lookFirst(names ...string) (string, error) {

@@ -3,6 +3,7 @@ package chat
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -104,24 +105,99 @@ func (e *mcpToolExecutor) Execute(call ToolCall) (string, error) {
 	return string(b), nil
 }
 
-// WriteResponseSSE 把非流式最终回复写成 OpenAI 兼容 SSE
-func WriteResponseSSE(c *gin.Context, resp *ChatResponse) {
+// PrepareSSEHeaders 设置 SSE 响应头（可在增量写入前调用一次）
+func PrepareSSEHeaders(c *gin.Context) {
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
+}
+
+// WriteSSEContentDelta 写入一段 OpenAI 兼容 content delta
+func WriteSSEContentDelta(c *gin.Context, model, delta string) {
+	if delta == "" {
+		return
+	}
+	evt := map[string]any{
+		"id":      "",
+		"object":  "chat.completion.chunk",
+		"created": 0,
+		"model":   model,
+		"choices": []map[string]any{
+			{
+				"index": 0,
+				"delta": map[string]any{
+					"content": delta,
+				},
+			},
+		},
+	}
+	b, _ := json.Marshal(evt)
+	_, _ = c.Writer.Write([]byte("data: " + string(b) + "\n\n"))
+	if f, ok := c.Writer.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// WriteSSEMeta 写入 Team 等场景的元数据（conversation_id / run_state）
+func WriteSSEMeta(c *gin.Context, meta map[string]any) {
+	if len(meta) == 0 {
+		return
+	}
+	b, _ := json.Marshal(meta)
+	_, _ = c.Writer.Write([]byte("event: cogniforge.meta\ndata: " + string(b) + "\n\n"))
+	if f, ok := c.Writer.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// WriteSSEDONE 结束 SSE
+func WriteSSEDONE(c *gin.Context) {
+	_, _ = c.Writer.Write([]byte("data: [DONE]\n\n"))
+	if f, ok := c.Writer.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// ChunkRunes 按 rune 切分，供无上游流时的增量写出
+func ChunkRunes(s string, size int) []string {
+	if size <= 0 {
+		size = 16
+	}
+	runes := []rune(s)
+	if len(runes) == 0 {
+		return nil
+	}
+	out := make([]string, 0, (len(runes)+size-1)/size)
+	for i := 0; i < len(runes); i += size {
+		j := i + size
+		if j > len(runes) {
+			j = len(runes)
+		}
+		out = append(out, string(runes[i:j]))
+	}
+	return out
+}
+
+// WriteResponseSSE 把非流式最终回复写成 OpenAI 兼容 SSE（整段一次；兼容旧调用方）
+func WriteResponseSSE(c *gin.Context, resp *ChatResponse) {
+	PrepareSSEHeaders(c)
 
 	content := ""
-	if len(resp.Choices) > 0 {
-		if s, ok := resp.Choices[0].Message.Content.(string); ok {
-			content = s
+	model := ""
+	if resp != nil {
+		model = resp.Model
+		if len(resp.Choices) > 0 {
+			if s, ok := resp.Choices[0].Message.Content.(string); ok {
+				content = s
+			}
 		}
 	}
 	evt := map[string]any{
-		"id":      resp.ID,
+		"id":      "",
 		"object":  "chat.completion.chunk",
-		"created": resp.Created,
-		"model":   resp.Model,
+		"created": 0,
+		"model":   model,
 		"choices": []map[string]any{
 			{
 				"index": 0,
@@ -133,8 +209,12 @@ func WriteResponseSSE(c *gin.Context, resp *ChatResponse) {
 			},
 		},
 	}
+	if resp != nil {
+		evt["id"] = resp.ID
+		evt["created"] = resp.Created
+		evt["model"] = resp.Model
+	}
 	b, _ := json.Marshal(evt)
 	_, _ = c.Writer.Write([]byte("data: " + string(b) + "\n\n"))
-	_, _ = c.Writer.Write([]byte("data: [DONE]\n\n"))
-	c.Writer.Flush()
+	WriteSSEDONE(c)
 }

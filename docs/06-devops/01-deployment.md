@@ -3,6 +3,10 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.49 | code_execute 可选 CODE_EXECUTE_BACKEND=docker（python/js） | orjrs |
+| 2026-11-29 | v1.48 | cogniforge-ai CD 同步推送/部署 cogniforge-crawl | orjrs |
+| 2026-11-29 | v1.47 | 容器日志轮转改走整机 daemon.json（不在各 compose 抄 logging） | orjrs |
+| 2026-11-29 | v1.46 | Crawl4AI 独立服务 cogniforge-crawl + CRAWL4AI_URL | orjrs |
 | 2026-11-27 | v1.45 | 智能体工作室部署冒烟清单（A1–A12） | orjrs |
 | 2026-11-27 | v1.44 | 通用版隐藏密级 UI：NUXT_PUBLIC_SHOW_SECURITY_LEVEL | orjrs |
 | 2026-11-27 | v1.43 | 补充 KB_ENFORCE_SECURITY_LEVEL 运维开关 | orjrs |
@@ -23,6 +27,13 @@
 | 2026-08-15 | v1.28 | 模型配置走 Redis；cogniforge-ai 增加 REDIS_HOST | orjrs |
 | 2026-08-15 | v1.27 | Python LLM 回调 Go；cogniforge-ai 增加 COGNIFORGE_API_URL | orjrs |
 
+## [变更] 容器日志轮转走 daemon.json（2026-11-29）
+
+- **原因**：同机 Mongo 等容器默认 `json-file` 不限大小，`*-json.log` 可涨到约 10G，拖垮磁盘与 CD
+- **做法**：只改服务器 `/etc/docker/daemon.json` 的 `log-opts`（`max-size=50m`、`max-file=3`），**不要**在各业务 compose 抄 `logging`/`x-logging`
+- **细则**：vibecoding-tools `deploy` skill §七·六·五；全局规则 `global-coding.mdc` §5.1
+- **运维**：已撑爆先 `truncate -s 0` 对应 `*-json.log`（不删数据）；`reload docker` 后对旧容器 `compose up -d --force-recreate` 才吃到新上限
+
 ## [变更] 工作流部署冒烟清单（2026-11-26）
 
 - **原因**：P0 待办「执行 → 等待 → 审批 → 完成」需可勾选验收；known-issues §10 已修，部署后需人工确认
@@ -32,6 +43,28 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] code_execute 可选 Docker 后端（2026-11-29）
+
+- **原因**：本地子进程与 API 同机；生产可开无网络容器隔离
+- **开关**：`CODE_EXECUTE_BACKEND=docker`（默认 `local`）；仍可用 `CODE_EXECUTE_DISABLED=1` 全关
+- **能力**：python / javascript；`--network none` + 内存 128m / CPU 0.5 / pids 64；镜像可用 `CODE_EXECUTE_DOCKER_IMAGE_PYTHON` / `_NODE` 覆盖
+- **运维**：宿主机需 `docker` CLI；若 cogniforge API 本身在容器内，需挂载 `/var/run/docker.sock`（自行评估风险）。`go` 暂不支持 docker 后端
+- **不要**：未评估 socket 权限就对不可信租户默认开 docker
+
+## [变更] Crawl4AI CD 推送 cogniforge-crawl（2026-11-29）
+
+- **原因**：compose 已引用 `ghcr.io/.../cogniforge-crawl:latest`，原先 CD 只推 `cogniforge-ai`
+- **包含**：`cogniforge-ai/.github/workflows/cd.yml` 并行 `build-crawl`（`Dockerfile.crawl`）+ deploy 拉起 `cogniforge-ai cogniforge-crawl`
+- **运维**：服务器本地 `docker-compose-ai.yml` 须已含 `cogniforge-crawl` 服务（CD **不**拷贝 compose）；Go `.env` 配 `CRAWL4AI_URL=http://cogniforge-crawl:8087`
+- **不要**把 crawl4ai 写进 `auto` 抓取链
+
+## [变更] Crawl4AI 独立爬虫服务（2026-11-29）
+
+- **原因**：网页入库可选 `engine=crawl4ai`，与 RAG AI 进程分离
+- **包含**：`cogniforge-ai/Dockerfile.crawl`、`docker-compose-ai.yml` 服务 `cogniforge-crawl`、Go `CRAWL4AI_URL`
+- **运维**：在 Go `.env` 增加 `CRAWL4AI_URL=http://cogniforge-crawl:8087`（键名；值按部署网络）；镜像由 AI 仓 CD 推送，或临时 `CRAWL4AI_STUB=1`
+- **不要**把 crawl4ai 写进 `auto` 抓取链
 
 ## 工作流冒烟（W3 审批路径）
 
@@ -163,7 +196,7 @@
 
 ## [变更] MCP 工具运维开关（2026-10-15）
 
-- **code_execute**：Go 进程内本地子进程执行（需镜像/宿主机有 `python3` / `node` / `go`）；生产若暂不开放设 `CODE_EXECUTE_DISABLED=1`
+- **code_execute**：默认本地子进程（需 `python3` / `node` / `go`）；可选 `CODE_EXECUTE_BACKEND=docker`（python/js 无网络容器）；生产若暂不开放设 `CODE_EXECUTE_DISABLED=1`
 - **知识密级检索**：金融场景设 `KB_ENFORCE_SECURITY_LEVEL=1`，并在「角色」里配置 `max_security_level`；未开开关时密级字段只存不滤
 - **密级 UI**：通用版默认隐藏文档密级 / clearance / 审计 Tab；金融构建前端时加 `NUXT_PUBLIC_SHOW_SECURITY_LEVEL=1`（Docker build-arg 同名）
 - **web_search**：读 `TAVILY_API_KEY`（空则 keyless）；见 `.env.example`

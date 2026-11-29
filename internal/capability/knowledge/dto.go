@@ -66,6 +66,10 @@ type UpdateKBRequest struct {
 	RerankProviderHybrid     *string  `json:"rerank_provider_hybrid"`
 	Visibility               string   `json:"visibility"`
 	Status                   string   `json:"status"`
+	EffectiveAt              *time.Time `json:"effective_at,omitempty"`
+	ExpireAt                 *time.Time `json:"expire_at,omitempty"`
+	ClearEffective           bool       `json:"clear_effective,omitempty"`
+	ClearExpire              bool       `json:"clear_expire,omitempty"`
 }
 
 // ParseOptions 上传/预览分段参数
@@ -148,6 +152,8 @@ type SearchRequest struct {
 	Rerank               *bool    `json:"rerank,omitempty"`
 	RerankProviderID     string   `json:"rerank_provider_id,omitempty"`
 	HybridSemanticWeight *float64 `json:"hybrid_semantic_weight,omitempty"`
+	// DocumentIDs：召回前下推到向量库的允许列表；nil=不过滤；空切片=无命中
+	DocumentIDs []string `json:"document_ids,omitempty"`
 	// IncludeDrafts：管理排查用，默认 false（只召回 published）
 	IncludeDrafts bool `json:"include_drafts,omitempty"`
 	// IgnoreValidity：忽略生效/失效时间窗，默认 false

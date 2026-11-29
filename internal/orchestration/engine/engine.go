@@ -49,7 +49,14 @@ var (
 	ApplyCheckpoint                = core.ApplyCheckpoint
 	ApplyStartFrom                 = core.ApplyStartFrom
 	PatchNodeRunProgress           = core.PatchNodeRunProgress
+	PublishExecutionEvent          = core.PublishExecutionEvent
+	PublishProgress                = core.PublishProgress
+	PublishStatus                  = core.PublishStatus
+	SubscribeExecution             = core.SubscribeExecution
 )
+
+type ExecutionEvent = core.ExecutionEvent
+
 
 // 调试器构造函数
 var NewDebugger = debug.NewDebugger

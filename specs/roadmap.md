@@ -15,18 +15,14 @@
    - **原因**：依赖线上向量默认供应商、uploads 挂载与 RAG 健康；开发计划仍留「人工验收」未勾  
    - **完成定义**：固定样例 PDF 可问可答；失败原因记入 known-issues 或本 roadmap，而不是静默挂起
 
-3. ~~**工作流画布撤回 / 恢复**~~  
+3. ~~**Crawl4AI 真容器（切片 2）**~~  
    - **状态**：complete（2026-11-29）  
-   - **规格**：[`specs/2026-11-29-workflow-canvas-undo/`](./2026-11-29-workflow-canvas-undo/)
+   - **规格**：[`specs/2026-11-29-crawl4ai-container/`](./2026-11-29-crawl4ai-container/)
 
 ## Next
 
-- **Crawl4AI 独立爬虫服务**（跨 `cogniforge-ai`：`crawl/` + 第二容器；Go 再接线）— 目标日曾写 2026-11-23，仍未做
-- **`code_execute` / 代码节点容器强隔离**（现为本地/同源沙箱；生产强隔离可选）
-- **向量侧元数据下推**：密级 / 有效期在召回前过滤（少召回再丢弃）
-- **导出 / 下载走密级与审计**（不只检索路径）
-- **Team / LLM 真·逐字 SSE**（画布与预览；现有进度钩与轮询预览，非完整独立事件流）
-- **库级整体生效窗**（按需；多数场景文档级已够）
+- **code_execute 强隔离增强**（专用镜像 CD、go 容器、seccomp；切片 1 已可 `BACKEND=docker`）
+- **画布 SSE 增强**（多副本总线、token 级原文；切片 1 已可 `/events`）
 
 ## Later
 
@@ -43,6 +39,16 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 工作流执行浏览器 SSE 切片 1（`/events` + 前端优先推送）（2026-11-29）
+- code_execute Docker 后端切片 1（`CODE_EXECUTE_BACKEND=docker`；python/js）（2026-11-29）
+- 工作流编辑顶栏图标化（小屏单行）（2026-11-29）
+- Crawl4AI 镜像 CD（GHCR `cogniforge-crawl` + compose 双服务部署）（2026-11-29）
+- Crawl4AI 真容器（Dockerfile.crawl + compose）（2026-11-29）
+- Crawl4AI 接线桩（`CRAWL4AI_URL` + crawl stub）（2026-11-29）
+- 库级整体生效窗（与文档窗 AND）（2026-11-29）
+- Team 预览真·逐字 SSE（meta 带回 run_state）（2026-11-29）
+- 知识库文档下载 + 密级闸门与审计（2026-11-29）
+- 向量召回 `document_id` 允许列表下推（Go→AI→pgvector）（2026-11-29）
 - 工作流画布撤回 / 恢复（顶栏图标 + Ctrl/⌘+Z）（2026-11-29）
 - Team 工人失败「自动换人」（备用名单；默认关）（2026-11-29）
 - 知识库 `visibility=org` 本站共享（可读；仅所有者可写）（2026-11-28）

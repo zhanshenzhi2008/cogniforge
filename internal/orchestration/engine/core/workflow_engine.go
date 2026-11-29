@@ -677,6 +677,7 @@ func (e *WorkflowEngine) setWaiting(executionID, reason, message string, timeout
 		updates["wait_until"] = &until
 	}
 	database.DB.Model(&model.WorkflowExecution{}).Where("id = ?", executionID).Updates(updates)
+	PublishStatus(executionID, "waiting", "", reason, message)
 }
 
 func (e *WorkflowEngine) saveCheckpoint(ctx *ExecutionContext, cursorNodeID string, completed []string, reason string) {
@@ -809,6 +810,7 @@ func (e *WorkflowEngine) setCurrentNode(executionID, nodeID string) {
 	}
 	database.DB.Model(&model.WorkflowExecution{}).Where("id = ?", executionID).
 		Update("current_node", nodeID)
+	PublishStatus(executionID, "running", nodeID, "", "")
 }
 
 // persistNodeRun 写入/更新节点尝试记录（同一 execution+node+attempt 幂等更新）
@@ -950,6 +952,7 @@ func (e *WorkflowEngine) updateExecutionStatus(executionID, status string, outpu
 		updates["error"] = ""
 	}
 	database.DB.Model(&model.WorkflowExecution{}).Where("id = ?", executionID).Updates(updates)
+	PublishStatus(executionID, status, "", "", errorMsg)
 	if status == "completed" || status == "failed" || status == "cancelled" {
 		go fireWorkflowWebhook(executionID, status, errorMsg)
 	}
@@ -1071,20 +1074,22 @@ func (e *WorkflowEngine) ExecuteAsync(workflowID, userID string, input map[strin
 	return e.ExecuteAsyncWithTraceID(workflowID, userID, input, "")
 }
 
-// PatchNodeRunProgress 把流式进度写入正在跑的 node_run.detail.progress（execute/debug 轮询刷 UI）
+// PatchNodeRunProgress 把流式进度写入正在跑的 node_run.detail.progress，并推 SSE hub
 func PatchNodeRunProgress(executionID, nodeID, message string) {
-	if database.DB == nil || executionID == "" || nodeID == "" || message == "" {
+	if executionID == "" || nodeID == "" || message == "" {
 		return
 	}
-	payload, err := json.Marshal(map[string]string{"progress": message})
-	if err != nil {
-		return
+	if database.DB != nil {
+		payload, err := json.Marshal(map[string]string{"progress": message})
+		if err == nil {
+			_ = database.DB.Exec(`
+				UPDATE workflow_node_runs
+				SET detail = COALESCE(detail, '{}'::jsonb) || ?::jsonb
+				WHERE execution_id = ? AND node_id = ? AND status = 'running'
+			`, string(payload), executionID, nodeID).Error
+		}
 	}
-	_ = database.DB.Exec(`
-		UPDATE workflow_node_runs
-		SET detail = COALESCE(detail, '{}'::jsonb) || ?::jsonb
-		WHERE execution_id = ? AND node_id = ? AND status = 'running'
-	`, string(payload), executionID, nodeID).Error
+	PublishProgress(executionID, nodeID, message)
 }
 
 func (e *WorkflowEngine) ExecuteAsyncWithTraceID(workflowID, userID string, input map[string]any, traceID string) (string, error) {

@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,6 +23,18 @@ import (
 	"cogniforge/internal/model"
 	"cogniforge/internal/shared/secaudit"
 )
+
+var (
+	ErrDownloadForbidden   = errors.New("无权下载该文档")
+	ErrDownloadNotFound    = errors.New("文档不存在")
+	ErrDownloadFileMissing = errors.New("文件不存在或不可读")
+)
+
+// DownloadFile 供 HTTP 层 FileAttachment 使用
+type DownloadFile struct {
+	Path     string
+	FileName string
+}
 
 // enforceKBSecurityLevel 金融扩展：KB_ENFORCE_SECURITY_LEVEL=1 时按人侧 clearance 过滤检索
 func enforceKBSecurityLevel() bool {
@@ -352,6 +365,53 @@ func (s *KnowledgeService) GetDocument(userID, kbID, docID string) (*DocumentPre
 		out.PreviewNote = "该格式暂不支持在线预览，请下载后查看"
 	}
 	return out, nil
+}
+
+// DownloadDocument 下载原文件：知识库可读；开密级强制时再验 clearance，并写审计
+func (s *KnowledgeService) DownloadDocument(userID, kbID, docID string) (*DownloadFile, error) {
+	if _, err := s.loadKBForRead(userID, kbID); err != nil {
+		return nil, err
+	}
+
+	var doc model.Document
+	if err := s.db.Where("id = ? AND knowledge_base_id = ?", docID, kbID).First(&doc).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, ErrDownloadNotFound
+		}
+		return nil, fmt.Errorf("查询文档失败")
+	}
+
+	clearance := ""
+	if enforceKBSecurityLevel() {
+		clearance = s.resolveUserClearance(userID)
+		if !doc.AccessibleByClearance(clearance) {
+			s.writeSecurityAudit(userID, "document_download", "document", docID, kbID, "", clearance, "denied",
+				fmt.Sprintf("security_level=%s", doc.SecurityLevel))
+			return nil, ErrDownloadForbidden
+		}
+	}
+
+	path := filepath.Clean(doc.FilePath)
+	if path == "" || path == "." {
+		return nil, ErrDownloadFileMissing
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() {
+		return nil, ErrDownloadFileMissing
+	}
+
+	name := strings.TrimSpace(doc.FileName)
+	if name == "" {
+		name = strings.TrimSpace(doc.Name)
+	}
+	if name == "" {
+		name = docID
+	}
+
+	s.writeSecurityAudit(userID, "document_download", "document", docID, kbID, "", clearance, "success",
+		fmt.Sprintf("security_level=%s file=%q", doc.SecurityLevel, name))
+
+	return &DownloadFile{Path: path, FileName: name}, nil
 }
 
 // UpdateDocumentContent 覆盖文本类文档文件内容，默认触发重新解析
@@ -877,18 +937,22 @@ func (s *KnowledgeService) SearchByUser(ctx context.Context, userID, kbID string
 		clearance = s.resolveUserClearance(userID)
 	}
 
-	// 多取一些再按生命周期/密级过滤，尽量凑满 TopK
-	fetchK := topK
-	if !req.IncludeDrafts || !req.IgnoreValidity || enforceSec {
-		fetchK = topK * 3
-		if fetchK < topK {
-			fetchK = topK
-		}
-		if fetchK > 50 {
-			fetchK = 50
+	allowed := s.searchableDocIDs(ctx, kbID, req.IncludeDrafts, req.IgnoreValidity, clearance, enforceSec)
+	var pushIDs []string
+	if allowed != nil {
+		pushIDs = docIDAllowlist(allowed)
+		if len(pushIDs) == 0 {
+			return &SearchResponse{
+				Results:  []SearchResult{},
+				Total:    0,
+				Query:    req.Query,
+				Duration: time.Since(startTime).Milliseconds(),
+			}, nil
 		}
 	}
 
+	// 已下推允许列表时按精确 TopK 取；否则保持原语义检索
+	fetchK := topK
 	pythonResp, err := s.pythonClient.Search(&SearchRequest{
 		Context:              ctx,
 		Query:                req.Query,
@@ -899,12 +963,11 @@ func (s *KnowledgeService) SearchByUser(ctx context.Context, userID, kbID string
 		Rerank:               rerank,
 		RerankProviderID:     rerankProv,
 		HybridSemanticWeight: &hyPtr,
+		DocumentIDs:          pushIDs,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("检索失败: %w", err)
 	}
-
-	allowed := s.searchableDocIDs(ctx, kbID, req.IncludeDrafts, req.IgnoreValidity, clearance, enforceSec)
 
 	var results []SearchResult
 	droppedByPolicy := 0
@@ -960,6 +1023,20 @@ func (s *KnowledgeService) SearchByUser(ctx context.Context, userID, kbID string
 	}, nil
 }
 
+// docIDAllowlist 将允许集合转为稳定切片，供 RAG document_ids 下推
+func docIDAllowlist(allowed map[string]bool) []string {
+	if allowed == nil {
+		return nil
+	}
+	out := make([]string, 0, len(allowed))
+	for id, ok := range allowed {
+		if ok && id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // searchableDocIDs 返回当前可被召回的文档 ID 集合；
 // includeDrafts+ignoreValidity 且不强制密级时返回 nil（不过滤）
 func (s *KnowledgeService) searchableDocIDs(
@@ -972,6 +1049,16 @@ func (s *KnowledgeService) searchableDocIDs(
 	if includeDrafts && ignoreValidity && !enforceSecurity {
 		return nil
 	}
+	now := time.Now()
+	if !ignoreValidity {
+		var kb model.KnowledgeBase
+		if err := s.db.WithContext(ctx).Select("id", "effective_at", "expire_at").Where("id = ?", kbID).First(&kb).Error; err != nil {
+			return map[string]bool{}
+		}
+		if !kb.IsWithinValidityWindow(now) {
+			return map[string]bool{}
+		}
+	}
 	var docs []model.Document
 	q := s.db.WithContext(ctx).Where("knowledge_base_id = ?", kbID)
 	if !includeDrafts {
@@ -982,7 +1069,6 @@ func (s *KnowledgeService) searchableDocIDs(
 	if err := q.Find(&docs).Error; err != nil {
 		return map[string]bool{}
 	}
-	now := time.Now()
 	out := make(map[string]bool, len(docs))
 	for i := range docs {
 		d := &docs[i]
@@ -1228,6 +1314,18 @@ func applyUpdateParseDefaults(kb *model.KnowledgeBase, req *UpdateKBRequest) {
 	}
 	if req.Visibility != "" {
 		kb.Visibility = normalizeVisibility(req.Visibility)
+	}
+	if req.ClearEffective {
+		kb.EffectiveAt = nil
+	} else if req.EffectiveAt != nil {
+		t := *req.EffectiveAt
+		kb.EffectiveAt = &t
+	}
+	if req.ClearExpire {
+		kb.ExpireAt = nil
+	} else if req.ExpireAt != nil {
+		t := *req.ExpireAt
+		kb.ExpireAt = &t
 	}
 }
 

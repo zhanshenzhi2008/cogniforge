@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.47 | 容器日志轮转改走整机 daemon.json（不在各 compose 抄 logging） | orjrs |
 | 2026-11-29 | v1.46 | Crawl4AI 独立服务 cogniforge-crawl + CRAWL4AI_URL | orjrs |
 | 2026-11-27 | v1.45 | 智能体工作室部署冒烟清单（A1–A12） | orjrs |
 | 2026-11-27 | v1.44 | 通用版隐藏密级 UI：NUXT_PUBLIC_SHOW_SECURITY_LEVEL | orjrs |
@@ -23,6 +24,13 @@
 | 2026-08-16 | v1.29 | 前端 Docker 钉 pnpm@9，避免 ERR_PNPM_IGNORED_BUILDS | orjrs |
 | 2026-08-15 | v1.28 | 模型配置走 Redis；cogniforge-ai 增加 REDIS_HOST | orjrs |
 | 2026-08-15 | v1.27 | Python LLM 回调 Go；cogniforge-ai 增加 COGNIFORGE_API_URL | orjrs |
+
+## [变更] 容器日志轮转走 daemon.json（2026-11-29）
+
+- **原因**：同机 Mongo 等容器默认 `json-file` 不限大小，`*-json.log` 可涨到约 10G，拖垮磁盘与 CD
+- **做法**：只改服务器 `/etc/docker/daemon.json` 的 `log-opts`（`max-size=50m`、`max-file=3`），**不要**在各业务 compose 抄 `logging`/`x-logging`
+- **细则**：vibecoding-tools `deploy` skill §七·六·五；全局规则 `global-coding.mdc` §5.1
+- **运维**：已撑爆先 `truncate -s 0` 对应 `*-json.log`（不删数据）；`reload docker` 后对旧容器 `compose up -d --force-recreate` 才吃到新上限
 
 ## [变更] 工作流部署冒烟清单（2026-11-26）
 

@@ -51,11 +51,18 @@ var (
 	PatchNodeRunProgress           = core.PatchNodeRunProgress
 	PublishExecutionEvent          = core.PublishExecutionEvent
 	PublishProgress                = core.PublishProgress
+	PublishDelta                   = core.PublishDelta
 	PublishStatus                  = core.PublishStatus
 	SubscribeExecution             = core.SubscribeExecution
+	SetExecutionEventBus           = core.SetExecutionEventBus
+	NewRedisExecutionEventBus      = core.NewRedisExecutionEventBus
+	ExecEventsChannel              = core.ExecEventsChannel
 )
 
-type ExecutionEvent = core.ExecutionEvent
+type (
+	ExecutionEvent    = core.ExecutionEvent
+	ExecutionEventBus = core.ExecutionEventBus
+)
 
 
 // 调试器构造函数

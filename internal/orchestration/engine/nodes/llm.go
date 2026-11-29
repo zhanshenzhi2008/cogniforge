@@ -98,6 +98,9 @@ func (e *LLMNodeExecutor) Execute(ctx *core.ExecutionContext, config json.RawMes
 		lastReport := time.Time{}
 		var totalRunes int
 		collected, err := e.Chat.ChatCollectStream(bg, req, func(delta string) {
+			if delta != "" && ctx.OnDelta != nil {
+				ctx.OnDelta(ctx.NodeID, delta)
+			}
 			totalRunes += len([]rune(delta))
 			if ctx.OnProgress == nil {
 				return

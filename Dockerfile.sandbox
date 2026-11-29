@@ -1,0 +1,23 @@
+# =============================================================================
+# cogniforge-sandbox — code_execute 用（python + node，无业务代码）
+# docker run --network none … 由此镜像执行用户脚本
+# =============================================================================
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TZ=Asia/Shanghai
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    xz-utils \
+    && curl -fsSL https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz \
+      | tar -xJ -C /usr/local --strip-components=1 \
+    && node -v && npm -v && python3 --version \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work
+
+# 无默认 CMD：由 Go 侧 docker run … python|node /work/…
+CMD ["python3", "--version"]

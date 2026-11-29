@@ -21,8 +21,7 @@
 
 ## Next
 
-- **code_execute 强隔离增强**（专用镜像 CD、go 容器、seccomp；切片 1 已可 `BACKEND=docker`）
-- **画布 SSE 增强**（多副本总线、token 级原文；切片 1 已可 `/events`）
+- （暂空：Now 两项仍为线上冒烟/PDF 验收 blocked；有新行为缺口再挂）
 
 ## Later
 
@@ -39,6 +38,12 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- code_execute 自定义 seccomp（钉 moby default 基线）（2026-11-29）
+- code_execute 沙箱镜像 CD（`cogniforge-sandbox` GHCR）（2026-11-29）
+- 画布 LLM token 增量 SSE（delta 事件 + 前端追加）（2026-11-29）
+- 工作流执行 SSE Redis 总线（多副本 Pub/Sub）（2026-11-29）
+- code_execute Docker 加固（cap-drop / no-new-privileges / tmpfs）（2026-11-29）
+- code_execute Docker 支持 go（标准库 / golang 镜像）（2026-11-29）
 - 工作流执行浏览器 SSE 切片 1（`/events` + 前端优先推送）（2026-11-29）
 - code_execute Docker 后端切片 1（`CODE_EXECUTE_BACKEND=docker`；python/js）（2026-11-29）
 - 工作流编辑顶栏图标化（小屏单行）（2026-11-29）

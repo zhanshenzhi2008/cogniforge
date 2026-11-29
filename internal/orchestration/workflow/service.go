@@ -45,11 +45,12 @@ func NewWorkflowServiceWithEngine(eng *engine.WorkflowEngine) *WorkflowService {
 	return NewWorkflowServiceWithDeps(eng, nil)
 }
 
-// NewWorkflowServiceWithDeps 注入引擎 + Redis（W3 resume 锁）
+// NewWorkflowServiceWithDeps 注入引擎 + Redis（W3 resume 锁 + 执行 SSE 跨副本总线）
 func NewWorkflowServiceWithDeps(eng *engine.WorkflowEngine, rdb *redis.Client) *WorkflowService {
 	if eng == nil {
 		eng = engine.NewEngine()
 	}
+	engine.SetExecutionEventBus(engine.NewRedisExecutionEventBus(rdb))
 	return &WorkflowService{
 		db:             database.DB,
 		workflowEngine: eng,
@@ -563,6 +564,9 @@ func (s *WorkflowService) resumeWithExtras(userID, executionID string, req *Resu
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
 			engine.PatchNodeRunProgress(executionID, nodeID, message)
 		}
+		ctx.OnDelta = func(nodeID, delta string) {
+			engine.PublishDelta(executionID, nodeID, delta)
+		}
 		engine.ApplyCheckpoint(ctx, &cp)
 		for k, v := range extras {
 			ctx.SetVariable(k, v)
@@ -666,6 +670,9 @@ func (s *WorkflowService) DebugWorkflowWithTraceID(userID, workflowID string, re
 		ctx.OnProgress = func(nodeID, message string) {
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
 			engine.PatchNodeRunProgress(executionID, nodeID, message)
+		}
+		ctx.OnDelta = func(nodeID, delta string) {
+			engine.PublishDelta(executionID, nodeID, delta)
 		}
 
 		def, err := s.workflowEngine.ParseDefinition(workflow.Definition)

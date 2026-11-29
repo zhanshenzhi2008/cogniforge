@@ -1138,6 +1138,9 @@ func (e *WorkflowEngine) ExecuteAsyncWithTraceID(workflowID, userID string, inpu
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
 			PatchNodeRunProgress(executionID, nodeID, message)
 		}
+		ctx.OnDelta = func(nodeID, delta string) {
+			PublishDelta(executionID, nodeID, delta)
+		}
 		def, err := e.ParseDefinition(workflow.Definition)
 		if err != nil {
 			database.DB.Model(&model.WorkflowExecution{}).

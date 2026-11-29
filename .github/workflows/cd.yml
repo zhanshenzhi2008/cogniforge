@@ -33,6 +33,7 @@ env:
   IMAGE_NAMESPACE: ${{ github.repository_owner }}                  # ← 改 2：仓库 owner / 命名空间
   # 与仓名对齐（同 ai-job-hunter）：ghcr.io/<owner>/<IMAGE_NAME>，不要多一层目录
   IMAGE_NAME: cogniforge                                            # ← 改 3：= 仓库名
+  SANDBOX_IMAGE_NAME: cogniforge-sandbox                            # code_execute 用
 
   # ── 服务器部署路径（env）────────────────────────────────────
   # 单部署根目录：所有仓都部署到 /opt/project/cogniforge/，用不同 compose 文件
@@ -90,10 +91,54 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ---------------------------------------------------------------------------
+  # 构建 + 推送 code_execute 沙箱镜像（python+node；不部署常驻服务）
+  # ---------------------------------------------------------------------------
+  build-sandbox:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    environment: xcy
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ${{ env.IMAGE_REGISTRY }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.IMAGE_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push sandbox image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.sandbox
+          push: true
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.SANDBOX_IMAGE_NAME }}:${{ github.event.workflow_run.head_sha || github.sha }}
+            ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.SANDBOX_IMAGE_NAME }}:latest
+          cache-from: type=gha,scope=sandbox
+          cache-to: type=gha,mode=max,scope=sandbox
+
+  # ---------------------------------------------------------------------------
   # 部署到远程服务器
   # ---------------------------------------------------------------------------
   deploy:
-    needs: build
+    needs: [build, build-sandbox]
     runs-on: ubuntu-latest
     if: >-
       github.event_name == 'workflow_dispatch' ||

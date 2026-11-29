@@ -249,8 +249,11 @@ func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*e
 		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module cf-sandbox\n\ngo 1.24\n"), 0o600); err != nil {
 			return nil, err
 		}
-		// 无网络：仅标准库；GOPROXY=off 避免误拉依赖
-		runArgs = []string{"env", "GOPROXY=off", "go", "run", "."}
+		// 无网络：仅标准库；GOPROXY=off 避免误拉依赖；缓存写 tmpfs
+		runArgs = []string{
+			"env", "GOPROXY=off", "GOCACHE=/tmp/gocache", "GOTMPDIR=/tmp",
+			"go", "run", ".",
+		}
 	default:
 		return nil, fmt.Errorf("不支持的语言: %s", language)
 	}
@@ -271,6 +274,9 @@ func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*e
 		"--memory", mem,
 		"--cpus", codeDockerCPUs,
 		"--pids-limit", codeDockerPIDs,
+		"--cap-drop", "ALL",
+		"--security-opt", "no-new-privileges",
+		"--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
 		"-v", dir + ":/work",
 		"-w", "/work",
 		img,

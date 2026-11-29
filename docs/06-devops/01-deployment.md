@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.51 | code_execute docker：cap-drop ALL / no-new-privileges / tmpfs | orjrs |
 | 2026-11-29 | v1.50 | code_execute docker 后端支持 go（标准库 / golang 镜像） | orjrs |
 | 2026-11-29 | v1.49 | code_execute 可选 CODE_EXECUTE_BACKEND=docker（python/js） | orjrs |
 | 2026-11-29 | v1.48 | cogniforge-ai CD 同步推送/部署 cogniforge-crawl | orjrs |
@@ -44,6 +45,12 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] code_execute Docker 加固（2026-11-29）
+
+- **原因**：仅断网 + 资源上限仍保留默认 capability
+- **落地**：`--cap-drop ALL`、`--security-opt no-new-privileges`、`--tmpfs /tmp:noexec`；go 使用 `GOCACHE`/`GOTMPDIR` 指向 `/tmp`
+- **未做**：自定义 seccomp profile、专用沙箱镜像 CD
 
 ## [变更] code_execute Docker 支持 Go（2026-11-29）
 

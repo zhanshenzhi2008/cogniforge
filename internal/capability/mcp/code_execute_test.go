@@ -76,6 +76,9 @@ func TestBuildDockerCodeCommand_PythonArgs(t *testing.T) {
 	assert.Contains(t, joined, "none")
 	assert.Contains(t, joined, codeDockerPyImg)
 	assert.Contains(t, joined, "python")
+	assert.Contains(t, joined, "--cap-drop")
+	assert.Contains(t, joined, "no-new-privileges")
+	assert.Contains(t, joined, "--tmpfs")
 	assert.FileExists(t, filepath.Join(dir, "main.py"))
 }
 
@@ -94,6 +97,9 @@ func main() { fmt.Println("ok") }`, dir)
 	assert.Contains(t, joined, codeDockerGoImg)
 	assert.Contains(t, joined, codeDockerGoMem)
 	assert.Contains(t, joined, "GOPROXY=off")
+	assert.Contains(t, joined, "GOCACHE=/tmp/gocache")
+	assert.Contains(t, joined, "--cap-drop")
+	assert.Contains(t, joined, "no-new-privileges")
 	assert.FileExists(t, filepath.Join(dir, "main.go"))
 	assert.FileExists(t, filepath.Join(dir, "go.mod"))
 }

@@ -1,6 +1,7 @@
 # Validation
 
-- [ ] `stream:true` 时响应为 SSE，正文分多块到达（非单次整段）
-- [ ] 结束后可拿到 `conversation_id`（及有则 `run_state`）
-- [ ] Web 预览气泡随增量变长
-- [ ] `stream:false` JSON 行为保持可用
+- [x] `stream:true`：无工具走 `ChatCollectStream` 真增量；有工具整段后按块写出
+- [x] 结束后 `event: cogniforge.meta` 带回 `conversation_id` / `run_state`
+- [x] Web 预览 `streamChat` 增量改气泡
+- [x] `stream:false` JSON 路径仍走原 `RunChat`（无 onDelta）
+- [x] `go test` chat/team 通过

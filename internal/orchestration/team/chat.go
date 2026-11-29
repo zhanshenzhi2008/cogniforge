@@ -31,9 +31,9 @@ type ChatResult struct {
 	RunState *RunState          `json:"run_state"`
 }
 
-// RunChat 以小队当前 active agent 跑一轮；prior 非空时续跑（handoff 后换人设）
-func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTeam, messages []chat.ChatMessage, goal string, prior *RunState) (*ChatResult, error) {
-	_ = ctx
+// RunChat 以小队当前 active agent 跑一轮；prior 非空时续跑（handoff 后换人设）。
+// onDelta 非空时：无工具走上游真流式；有工具则整段跑完后再按块回调（供 SSE 增量写出）。
+func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTeam, messages []chat.ChatMessage, goal string, prior *RunState, onDelta ...func(string)) (*ChatResult, error) {
 	if d == nil || d.ChatSvc == nil || d.DB == nil {
 		return nil, fmt.Errorf("team chat deps incomplete")
 	}
@@ -42,6 +42,13 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 	}
 	if len(messages) == 0 {
 		return nil, fmt.Errorf("messages 不能为空")
+	}
+	var deltaFn func(string)
+	if len(onDelta) > 0 {
+		deltaFn = onDelta[0]
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	state, err := ResumeRunState(t, prior, goal)
 	if err != nil {
@@ -85,6 +92,15 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 	var resp *chat.ChatResponse
 	if len(svcReq.Tools) > 0 {
 		resp, err = d.ChatSvc.ChatWithTools(svcReq, exec)
+		if err == nil && deltaFn != nil && resp != nil {
+			emitContentDeltas(resp, deltaFn)
+		}
+	} else if deltaFn != nil {
+		collected, cerr := d.ChatSvc.ChatCollectStream(ctx, svcReq, deltaFn)
+		if cerr != nil {
+			return nil, cerr
+		}
+		resp = responseFromCollect(collected)
 	} else {
 		resp, err = d.ChatSvc.Chat(svcReq)
 	}
@@ -92,6 +108,34 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 		return nil, err
 	}
 	return &ChatResult{Response: resp, RunState: state}, nil
+}
+
+func emitContentDeltas(resp *chat.ChatResponse, onDelta func(string)) {
+	if resp == nil || onDelta == nil {
+		return
+	}
+	content := ""
+	if len(resp.Choices) > 0 {
+		if s, ok := resp.Choices[0].Message.Content.(string); ok {
+			content = s
+		}
+	}
+	for _, part := range chat.ChunkRunes(content, 16) {
+		onDelta(part)
+	}
+}
+
+func responseFromCollect(c *chat.StreamCollectResult) *chat.ChatResponse {
+	if c == nil {
+		return &chat.ChatResponse{}
+	}
+	return &chat.ChatResponse{
+		ID:      "team-stream",
+		Object:  "chat.completion",
+		Model:   c.Model,
+		Choices: []chat.ChatChoice{{Index: 0, Message: chat.ChatMessage{Role: "assistant", Content: c.Content}, FinishReason: "stop"}},
+		Usage:   c.Usage,
+	}
 }
 
 func (d *ChatDeps) loadAgent(userID, agentID string) (*model.Agent, error) {

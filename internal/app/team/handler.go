@@ -1,6 +1,7 @@
 package team
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -189,16 +190,34 @@ func (h *Handler) Chat(c *gin.Context) {
 		DB:      database.DB,
 		Skill:   h.skill,
 	}
-	result, err := deps.RunChat(c.Request.Context(), userID, t, req.Messages, req.Goal, prior)
-	if err != nil {
+
+	var result *orchteam.ChatResult
+	var runErr error
+	if req.Stream {
+		rtchat.PrepareSSEHeaders(c)
+		result, runErr = deps.RunChat(c.Request.Context(), userID, t, req.Messages, req.Goal, prior, func(delta string) {
+			rtchat.WriteSSEContentDelta(c, "", delta)
+		})
+	} else {
+		result, runErr = deps.RunChat(c.Request.Context(), userID, t, req.Messages, req.Goal, prior)
+	}
+	if runErr != nil {
 		if h.quota != nil {
 			h.quota.RefundRequest(c.Request.Context(), userID)
 		}
-		if rtchat.WriteNoActiveProvider(c, err) {
+		if !req.Stream {
+			if rtchat.WriteNoActiveProvider(c, runErr) {
+				return
+			}
+			h.commitTeam(c, userID, "", nil, "error", started)
+			response.FailWithHTTPStatus(c, http.StatusBadGateway, response.CodeAIProviderError, "AI provider error: "+runErr.Error())
 			return
 		}
 		h.commitTeam(c, userID, "", nil, "error", started)
-		response.FailWithHTTPStatus(c, http.StatusBadGateway, response.CodeAIProviderError, "AI provider error: "+err.Error())
+		// SSE 已开头发过头：用 error 事件收尾
+		errPayload, _ := json.Marshal(map[string]string{"error": "AI provider error: " + runErr.Error()})
+		_, _ = c.Writer.Write([]byte("data: " + string(errPayload) + "\n\n"))
+		rtchat.WriteSSEDONE(c)
 		return
 	}
 	modelName := ""
@@ -224,16 +243,19 @@ func (h *Handler) Chat(c *gin.Context) {
 		}
 	}
 
-	payload := gin.H{
+	if req.Stream {
+		rtchat.WriteSSEMeta(c, gin.H{
+			"conversation_id": convID,
+			"run_state":       result.RunState,
+		})
+		rtchat.WriteSSEDONE(c)
+		return
+	}
+	response.Success(c, gin.H{
 		"response":        result.Response,
 		"run_state":       result.RunState,
 		"conversation_id": convID,
-	}
-	if req.Stream && result.Response != nil {
-		rtchat.WriteResponseSSE(c, result.Response)
-		return
-	}
-	response.Success(c, payload)
+	})
 }
 
 // Run 任务型小队执行（不落 chat 预览；正式可恢复任务仍建议走工作流 team 节点）

@@ -110,13 +110,13 @@
 ## [变更] run_state 回传换人设（2026-11-23）
 
 - **已落地**：请求可带上一轮 `run_state`；`ResumeRunState` 校验成员后按 `active_agent_id` 加载人设；Web 预览回传
-- **未做**：~~服务端 Redis 持久化 run~~（2026-11-23 已跟）→ 画布 Team 节点仍待
+- **未做**：~~服务端 Redis 持久化 run~~（2026-11-23 已跟）→ ~~画布 Team 节点~~（2026-11-23 已跟）
 - **代码**：`ResumeRunState`；handler/useTeams/teams 页
 
 ## [变更] M2 起步：小队 chat + 编排工具（2026-11-23）
 
 - **已落地**：`POST /api/v1/teams/:id/chat`；主管注入 `delegate_to_agent` / `handoff_to_agent`；工人隔离上下文；返回 `run_state`
-- **未做**：~~handoff 后自动换 system 续聊、Web 小队页~~（2026-11-23 已跟）→ 画布 Team 节点仍待
+- **未做**：~~handoff 后自动换 system 续聊、Web 小队页~~（2026-11-23 已跟）→ ~~画布 Team 节点~~（2026-11-23 已跟）
 - **代码**：`orchestration/team/chat.go`、`tools.go`；`app/team` Chat
 
 ## [变更] M1 起步落地（2026-11-23）
@@ -126,7 +126,7 @@
   - 表 `agent_teams`（`model.AgentTeam`，AutoMigrate）
   - `orchestration/team`：`RunState`、Handoff/Delegate 门禁、CRUD Service
   - `app/team`：`GET/POST/PUT/DELETE /api/v1/teams`
-- **未做**：~~`/teams/:id/chat`、主管工具 `delegate_to_agent`~~（2026-11-23 已起步）→ 画布 Team 节点、前端小队页仍待做
+- **未做**：~~`/teams/:id/chat`、主管工具 `delegate_to_agent`~~（2026-11-23 已起步）→ ~~画布 Team 节点、前端小队页~~（已跟）
 - **包含代码**：`internal/model/team.go`、`internal/orchestration/team/*`、`internal/app/team/handler.go`、router 注册
 
 ## [变更] 多 Agent 框架立项（2026-11-23）
@@ -435,4 +435,4 @@ POST       /api/v1/teams/:id/run       # 非对话任务型（可选，可与 wo
 | 工人失败 | **回传主管**；可选瞬时同人重试；超限额整 run 失败；自动换人默认关 |
 | 一期模式 | Pipeline 说清楚 + Supervisor；Handoff 紧随 |
 | 参考主轴 | LangGraph 状态图思想、OpenAI Handoff、Anthropic Orchestrator–Workers |
-| 代码 | M1–M3 主干 + `/run` + 画布 `team` + 一键成图已落地；并行工人仍待 |
+| 代码 | M1–M4 主干 + `/run` + 画布 `team` + 一键成图/扇出 + 自动换人已落地；独立 SSE 仍可后续 |

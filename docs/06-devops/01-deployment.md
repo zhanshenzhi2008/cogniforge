@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.52 | 工作流执行 SSE 经 Redis Pub/Sub 跨副本 | orjrs |
 | 2026-11-29 | v1.51 | code_execute docker：cap-drop ALL / no-new-privileges / tmpfs | orjrs |
 | 2026-11-29 | v1.50 | code_execute docker 后端支持 go（标准库 / golang 镜像） | orjrs |
 | 2026-11-29 | v1.49 | code_execute 可选 CODE_EXECUTE_BACKEND=docker（python/js） | orjrs |
@@ -45,6 +46,12 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] 工作流执行 SSE Redis 总线（2026-11-29）
+
+- **原因**：进度 hub 仅同进程；多副本时 SSE 可能连到非执行实例
+- **落地**：有 Redis 时 Publish/Subscribe `cogniforge:workflow:exec:events:{execution_id}`；无 Redis 仍本地 hub
+- **运维**：与现网公用 Redis db0；无需新 secret
 
 ## [变更] code_execute Docker 加固（2026-11-29）
 

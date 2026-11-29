@@ -1,10 +1,11 @@
 package core
 
 import (
+	"context"
 	"sync"
 )
 
-// ExecutionEvent 工作流执行推送给浏览器 SSE 的事件（同进程 hub；多副本需另接总线）
+// ExecutionEvent 工作流执行推送给浏览器 SSE 的事件
 type ExecutionEvent struct {
 	Type        string `json:"type"` // progress | status | done
 	ExecutionID string `json:"execution_id,omitempty"`
@@ -16,6 +17,12 @@ type ExecutionEvent struct {
 	Error       string `json:"error,omitempty"`
 }
 
+// ExecutionEventBus 可选远程总线（Redis Pub/Sub）；nil 时仅本进程
+type ExecutionEventBus interface {
+	Publish(ctx context.Context, ev ExecutionEvent)
+	Subscribe(ctx context.Context, executionID string) (<-chan ExecutionEvent, func())
+}
+
 type execSubscriber struct {
 	ch chan ExecutionEvent
 }
@@ -23,9 +30,23 @@ type execSubscriber struct {
 var (
 	execHubMu   sync.Mutex
 	execHubSubs = map[string]map[*execSubscriber]struct{}{}
+	execEventBus ExecutionEventBus
 )
 
 const execHubBuf = 32
+
+// SetExecutionEventBus 挂远程总线（启动时注入 Redis；可传 nil 清空）
+func SetExecutionEventBus(bus ExecutionEventBus) {
+	execHubMu.Lock()
+	execEventBus = bus
+	execHubMu.Unlock()
+}
+
+func getExecutionEventBus() ExecutionEventBus {
+	execHubMu.Lock()
+	defer execHubMu.Unlock()
+	return execEventBus
+}
 
 // SubscribeExecution 订阅某次执行的进度/状态；调用方必须 Unsub。
 func SubscribeExecution(executionID string) (<-chan ExecutionEvent, func()) {
@@ -44,7 +65,21 @@ func SubscribeExecution(executionID string) (<-chan ExecutionEvent, func()) {
 	m[sub] = struct{}{}
 	execHubMu.Unlock()
 
+	var remoteUnsub func()
+	if bus := getExecutionEventBus(); bus != nil {
+		rch, runsub := bus.Subscribe(context.Background(), executionID)
+		remoteUnsub = runsub
+		go func() {
+			for ev := range rch {
+				deliverLocal(ev)
+			}
+		}()
+	}
+
 	unsub := func() {
+		if remoteUnsub != nil {
+			remoteUnsub()
+		}
 		execHubMu.Lock()
 		defer execHubMu.Unlock()
 		if m := execHubSubs[executionID]; m != nil {
@@ -60,8 +95,7 @@ func SubscribeExecution(executionID string) (<-chan ExecutionEvent, func()) {
 	return sub.ch, unsub
 }
 
-// PublishExecutionEvent 非阻塞推送；无订阅者或缓冲满则丢弃。
-func PublishExecutionEvent(ev ExecutionEvent) {
+func deliverLocal(ev ExecutionEvent) {
 	if ev.ExecutionID == "" || ev.Type == "" {
 		return
 	}
@@ -77,6 +111,17 @@ func PublishExecutionEvent(ev ExecutionEvent) {
 		case s.ch <- ev:
 		default:
 		}
+	}
+}
+
+// PublishExecutionEvent 本进程订阅者 + 可选远程总线；总线失败不影响本地。
+func PublishExecutionEvent(ev ExecutionEvent) {
+	if ev.ExecutionID == "" || ev.Type == "" {
+		return
+	}
+	deliverLocal(ev)
+	if bus := getExecutionEventBus(); bus != nil {
+		bus.Publish(context.Background(), ev)
 	}
 }
 

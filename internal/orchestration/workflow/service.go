@@ -45,11 +45,12 @@ func NewWorkflowServiceWithEngine(eng *engine.WorkflowEngine) *WorkflowService {
 	return NewWorkflowServiceWithDeps(eng, nil)
 }
 
-// NewWorkflowServiceWithDeps 注入引擎 + Redis（W3 resume 锁）
+// NewWorkflowServiceWithDeps 注入引擎 + Redis（W3 resume 锁 + 执行 SSE 跨副本总线）
 func NewWorkflowServiceWithDeps(eng *engine.WorkflowEngine, rdb *redis.Client) *WorkflowService {
 	if eng == nil {
 		eng = engine.NewEngine()
 	}
+	engine.SetExecutionEventBus(engine.NewRedisExecutionEventBus(rdb))
 	return &WorkflowService{
 		db:             database.DB,
 		workflowEngine: eng,

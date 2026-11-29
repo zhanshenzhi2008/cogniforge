@@ -557,6 +557,7 @@ func (s *WorkflowService) resumeWithExtras(userID, executionID string, req *Resu
 		ctx.OnNodeStart = func(nodeID string) {
 			s.db.Model(&model.WorkflowExecution{}).Where("id = ?", executionID).
 				Update("current_node", nodeID)
+			engine.PublishStatus(executionID, "running", nodeID, "", "")
 		}
 		ctx.OnProgress = func(nodeID, message string) {
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
@@ -613,6 +614,7 @@ func (s *WorkflowService) CancelWorkflowExecution(userID, executionID string) er
 		"error":        "Cancelled by user",
 		"current_node": "",
 	})
+	engine.PublishStatus(executionID, "cancelled", "", "", "Cancelled by user")
 
 	return nil
 }
@@ -659,6 +661,7 @@ func (s *WorkflowService) DebugWorkflowWithTraceID(userID, workflowID string, re
 		ctx.OnNodeStart = func(nodeID string) {
 			s.db.Model(&model.WorkflowExecution{}).Where("id = ?", executionID).
 				Update("current_node", nodeID)
+			engine.PublishStatus(executionID, "running", nodeID, "", "")
 		}
 		ctx.OnProgress = func(nodeID, message string) {
 			ctx.Logger.Logf(nodeID, "info", "%s", message)

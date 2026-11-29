@@ -21,8 +21,8 @@
 
 ## Next
 
-- **画布 / LLM 真·浏览器 SSE**（现有进度钩与轮询预览）
 - **code_execute 强隔离增强**（专用镜像 CD、go 容器、seccomp；切片 1 已可 `BACKEND=docker`）
+- **画布 SSE 增强**（多副本总线、token 级原文；切片 1 已可 `/events`）
 
 ## Later
 
@@ -39,6 +39,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 工作流执行浏览器 SSE 切片 1（`/events` + 前端优先推送）（2026-11-29）
 - code_execute Docker 后端切片 1（`CODE_EXECUTE_BACKEND=docker`；python/js）（2026-11-29）
 - 工作流编辑顶栏图标化（小屏单行）（2026-11-29）
 - Crawl4AI 镜像 CD（GHCR `cogniforge-crawl` + compose 双服务部署）（2026-11-29）

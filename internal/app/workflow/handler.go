@@ -1,12 +1,18 @@
 package workflow
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
-	orchwf "cogniforge/internal/orchestration/workflow"
 	"cogniforge/internal/infra/trace"
+	"cogniforge/internal/orchestration/engine"
+	orchwf "cogniforge/internal/orchestration/workflow"
+	rtchat "cogniforge/internal/runtime/chat"
 	"cogniforge/internal/shared/response"
 )
 
@@ -330,6 +336,81 @@ func (h *WorkflowHandler) GetWorkflowExecution(c *gin.Context) {
 	response.Success(c, detail)
 }
 
+// StreamExecutionEvents 浏览器 SSE：进度 / 状态（同进程 hub；连不上时前端回退轮询）
+func (h *WorkflowHandler) StreamExecutionEvents(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		response.Unauthorized(c, "unauthorized")
+		return
+	}
+	executionID := c.Param("executionId")
+	detail, err := h.service.GetWorkflowExecutionDetail(userID, executionID)
+	if err != nil {
+		response.NotFound(c, err.Error())
+		return
+	}
+
+	rtchat.PrepareSSEHeaders(c)
+	c.Status(http.StatusOK)
+	flusher, ok := c.Writer.(http.Flusher)
+	if !ok {
+		response.InternalError(c, "stream unsupported")
+		return
+	}
+	writeEv := func(event string, payload any) {
+		b, _ := json.Marshal(payload)
+		_, _ = fmt.Fprintf(c.Writer, "event: %s\ndata: %s\n\n", event, string(b))
+		flusher.Flush()
+	}
+
+	writeEv("status", engine.ExecutionEvent{
+		Type:        "status",
+		ExecutionID: executionID,
+		Status:      detail.Status,
+		CurrentNode: detail.CurrentNode,
+		WaitReason:  detail.WaitReason,
+		Error:       detail.Error,
+	})
+	st := detail.Status
+	if st == "completed" || st == "succeeded" || st == "failed" || st == "cancelled" || st == "waiting" {
+		writeEv("done", engine.ExecutionEvent{Type: "done", ExecutionID: executionID, Status: st})
+		return
+	}
+
+	ch, unsub := engine.SubscribeExecution(executionID)
+	defer unsub()
+
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
+	for {
+		select {
+		case <-c.Request.Context().Done():
+			return
+		case <-heartbeat.C:
+			_, _ = c.Writer.Write([]byte(": ping\n\n"))
+			flusher.Flush()
+		case ev, open := <-ch:
+			if !open {
+				return
+			}
+			et := ev.Type
+			if et == "" {
+				et = "message"
+			}
+			writeEv(et, ev)
+			if et == "done" {
+				return
+			}
+			if et == "status" {
+				switch ev.Status {
+				case "completed", "succeeded", "failed", "cancelled", "waiting":
+					return
+				}
+			}
+		}
+	}
+}
+
 // ListExecutionNodeRuns 节点运行列表
 func (h *WorkflowHandler) ListExecutionNodeRuns(c *gin.Context) {
 	userID := c.GetString("user_id")
@@ -503,6 +584,7 @@ func (h *WorkflowHandler) RegisterRoutes(rg *gin.RouterGroup) {
 		workflows.POST("/:id/debug", h.DebugWorkflow)
 		workflows.GET("/:id/executions", h.ListWorkflowExecutions)
 		workflows.GET("/executions/:executionId", h.GetWorkflowExecution)
+		workflows.GET("/executions/:executionId/events", h.StreamExecutionEvents)
 		workflows.GET("/executions/:executionId/nodes", h.ListExecutionNodeRuns)
 		workflows.GET("/executions/:executionId/checkpoints", h.ListExecutionCheckpoints)
 		workflows.POST("/executions/:executionId/resume", h.ResumeWorkflowExecution)

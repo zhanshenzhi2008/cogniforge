@@ -110,3 +110,12 @@ func TestCodeDockerImage_EnvOverride(t *testing.T) {
 	t.Setenv("CODE_EXECUTE_DOCKER_IMAGE_GO", "my-go:test")
 	assert.Equal(t, "my-go:test", codeDockerImage("go"))
 }
+
+func TestCodeDockerImage_SandboxOverridesPyAndJS(t *testing.T) {
+	t.Setenv("CODE_EXECUTE_SANDBOX_IMAGE", "ghcr.io/example/cogniforge-sandbox:latest")
+	t.Setenv("CODE_EXECUTE_DOCKER_IMAGE_PYTHON", "")
+	t.Setenv("CODE_EXECUTE_DOCKER_IMAGE_NODE", "")
+	assert.Equal(t, "ghcr.io/example/cogniforge-sandbox:latest", codeDockerImage("python"))
+	assert.Equal(t, "ghcr.io/example/cogniforge-sandbox:latest", codeDockerImage("javascript"))
+	assert.Equal(t, codeDockerGoImg, codeDockerImage("go"))
+}

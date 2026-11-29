@@ -43,16 +43,27 @@ func codeExecuteBackend() string {
 	return "local"
 }
 
+func codeDockerSandboxImage() string {
+	return strings.TrimSpace(os.Getenv("CODE_EXECUTE_SANDBOX_IMAGE"))
+}
+
 func codeDockerImage(language string) string {
+	sandbox := codeDockerSandboxImage()
 	switch language {
 	case "python":
 		if img := strings.TrimSpace(os.Getenv("CODE_EXECUTE_DOCKER_IMAGE_PYTHON")); img != "" {
 			return img
 		}
+		if sandbox != "" {
+			return sandbox
+		}
 		return codeDockerPyImg
 	case "javascript", "js", "node":
 		if img := strings.TrimSpace(os.Getenv("CODE_EXECUTE_DOCKER_IMAGE_NODE")); img != "" {
 			return img
+		}
+		if sandbox != "" {
+			return sandbox
 		}
 		return codeDockerJSImg
 	case "go":

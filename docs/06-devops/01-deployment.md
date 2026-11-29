@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.53 | code_execute 沙箱镜像 Dockerfile.sandbox + CD 推 GHCR | orjrs |
 | 2026-11-29 | v1.52 | 工作流执行 SSE 经 Redis Pub/Sub 跨副本 | orjrs |
 | 2026-11-29 | v1.51 | code_execute docker：cap-drop ALL / no-new-privileges / tmpfs | orjrs |
 | 2026-11-29 | v1.50 | code_execute docker 后端支持 go（标准库 / golang 镜像） | orjrs |
@@ -46,6 +47,13 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] code_execute 沙箱镜像 CD（2026-11-29）
+
+- **原因**：python/node 希望用可控自建镜像，而非每次拉官方 latest
+- **包含**：`Dockerfile.sandbox`（python3.12-slim + Node 22）；CD `build-sandbox` → `ghcr.io/<owner>/cogniforge-sandbox`
+- **运维**：`.env` 设 `CODE_EXECUTE_SANDBOX_IMAGE=ghcr.io/<owner>/cogniforge-sandbox:latest`（并 `CODE_EXECUTE_BACKEND=docker`）；go 仍用官方 golang 镜像
+- **不要**：把 sandbox 写成 compose 常驻服务（按次 `docker run --rm`）
 
 ## [变更] 工作流执行 SSE Redis 总线（2026-11-29）
 

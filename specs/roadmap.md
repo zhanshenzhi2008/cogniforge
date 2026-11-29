@@ -15,10 +15,9 @@
    - **原因**：依赖线上向量默认供应商、uploads 挂载与 RAG 健康；开发计划仍留「人工验收」未勾  
    - **完成定义**：固定样例 PDF 可问可答；失败原因记入 known-issues 或本 roadmap，而不是静默挂起
 
-3. **向量侧元数据下推**（召回前按 `document_id` 允许列表过滤）  
-   - **状态**：in progress（2026-11-29）  
-   - **规格**：[`specs/2026-11-29-vector-metadata-pushdown/`](./2026-11-29-vector-metadata-pushdown/)  
-   - **完成定义**：Go 先算可召回文档 ID，传给 AI；pgvector 在 LIMIT 前过滤；空列表不调 RAG；薄后置兜底保留
+3. ~~**向量侧元数据下推**（召回前按 `document_id` 允许列表过滤）~~  
+   - **状态**：complete（2026-11-29）  
+   - **规格**：[`specs/2026-11-29-vector-metadata-pushdown/`](./2026-11-29-vector-metadata-pushdown/)
 
 ## Next
 
@@ -43,6 +42,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 向量召回 `document_id` 允许列表下推（Go→AI→pgvector）（2026-11-29）
 - 工作流画布撤回 / 恢复（顶栏图标 + Ctrl/⌘+Z）（2026-11-29）
 - Team 工人失败「自动换人」（备用名单；默认关）（2026-11-29）
 - 知识库 `visibility=org` 本站共享（可读；仅所有者可写）（2026-11-28）

@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.46 | Crawl4AI 独立服务 cogniforge-crawl + CRAWL4AI_URL | orjrs |
 | 2026-11-27 | v1.45 | 智能体工作室部署冒烟清单（A1–A12） | orjrs |
 | 2026-11-27 | v1.44 | 通用版隐藏密级 UI：NUXT_PUBLIC_SHOW_SECURITY_LEVEL | orjrs |
 | 2026-11-27 | v1.43 | 补充 KB_ENFORCE_SECURITY_LEVEL 运维开关 | orjrs |
@@ -32,6 +33,13 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] Crawl4AI 独立爬虫服务（2026-11-29）
+
+- **原因**：网页入库可选 `engine=crawl4ai`，与 RAG AI 进程分离
+- **包含**：`cogniforge-ai/Dockerfile.crawl`、`docker-compose-ai.yml` 服务 `cogniforge-crawl`、Go `CRAWL4AI_URL`
+- **运维**：在 Go `.env` 增加 `CRAWL4AI_URL=http://cogniforge-crawl:8087`（键名；值按部署网络）；镜像需先构建/推送 `cogniforge-crawl` 或临时 `CRAWL4AI_STUB=1`
+- **不要**把 crawl4ai 写进 `auto` 抓取链
 
 ## 工作流冒烟（W3 审批路径）
 

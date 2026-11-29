@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -23,8 +24,12 @@ const (
 	EngineJina      = "jina"
 	EngineFirecrawl = "firecrawl"
 	EngineBasic     = "basic"
+	EngineCrawl4AI  = "crawl4ai"
 
 	maxBody = 50 * 1024 * 1024
+
+	// EnvCrawl4AIURL 爬虫服务基址（仅键名；值由部署环境注入）
+	EnvCrawl4AIURL = "CRAWL4AI_URL"
 )
 
 // Result 抓取结果（优先 Markdown，便于入库）
@@ -54,6 +59,8 @@ func Fetch(ctx context.Context, db *gorm.DB, userID, rawURL, engine string) (*Re
 		return fetchFirecrawl(ctx, db, userID, target)
 	case EngineBasic:
 		return fetchBasic(ctx, target)
+	case EngineCrawl4AI:
+		return fetchCrawl4AI(ctx, target)
 	case EngineAuto:
 		if r, err := fetchFirecrawl(ctx, db, userID, target); err == nil {
 			return r, nil
@@ -63,7 +70,7 @@ func Fetch(ctx context.Context, db *gorm.DB, userID, rawURL, engine string) (*Re
 		}
 		return fetchBasic(ctx, target)
 	default:
-		return nil, fmt.Errorf("不支持的抓取引擎：%s（可用 auto / jina / firecrawl / basic）", engine)
+		return nil, fmt.Errorf("不支持的抓取引擎：%s（可用 auto / jina / firecrawl / basic / crawl4ai）", engine)
 	}
 }
 
@@ -166,6 +173,52 @@ func fetchBasic(ctx context.Context, target string) (*Result, error) {
 		return nil, fmt.Errorf("网页没有可读内容")
 	}
 	return &Result{Engine: EngineBasic, FileType: "html", Content: body}, nil
+}
+
+// fetchCrawl4AI 调独立爬虫服务（切片 1：契约 + stub；真 Crawl4AI 容器后续）
+func fetchCrawl4AI(ctx context.Context, target string) (*Result, error) {
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv(EnvCrawl4AIURL)), "/")
+	if base == "" {
+		return nil, fmt.Errorf("未配置 %s：请部署爬虫服务并设置该环境变量后再选 crawl4ai", EnvCrawl4AIURL)
+	}
+	endpoint := base + "/fetch"
+	payload, _ := json.Marshal(map[string]string{"url": target})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return nil, fmt.Errorf("创建 Crawl4AI 请求失败")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "CogniForgeKnowledgeBot/1.0")
+
+	body, err := doRead(req, 60*time.Second)
+	if err != nil {
+		return nil, fmt.Errorf("Crawl4AI 抓取失败: %w", err)
+	}
+	var parsed struct {
+		Markdown string `json:"markdown"`
+		Content  string `json:"content"`
+		Title    string `json:"title"`
+		Error    string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, fmt.Errorf("Crawl4AI 返回无法解析: %w", err)
+	}
+	if parsed.Error != "" {
+		return nil, fmt.Errorf("Crawl4AI: %s", parsed.Error)
+	}
+	md := strings.TrimSpace(parsed.Markdown)
+	if md == "" {
+		md = strings.TrimSpace(parsed.Content)
+	}
+	if md == "" {
+		return nil, fmt.Errorf("Crawl4AI 返回空内容")
+	}
+	r := &Result{Engine: EngineCrawl4AI, FileType: "md", Content: []byte(md)}
+	if title := strings.TrimSpace(parsed.Title); title != "" {
+		r.NameHint = title
+	}
+	return r, nil
 }
 
 func doRead(req *http.Request, timeout time.Duration) ([]byte, error) {

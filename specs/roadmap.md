@@ -15,13 +15,13 @@
    - **原因**：依赖线上向量默认供应商、uploads 挂载与 RAG 健康；开发计划仍留「人工验收」未勾  
    - **完成定义**：固定样例 PDF 可问可答；失败原因记入 known-issues 或本 roadmap，而不是静默挂起
 
-3. ~~**库级整体生效窗**~~  
+3. ~~**Crawl4AI 接线桩（切片 1）**~~  
    - **状态**：complete（2026-11-29）  
-   - **规格**：[`specs/2026-11-29-kb-effective-window/`](./2026-11-29-kb-effective-window/)
+   - **规格**：[`specs/2026-11-29-crawl4ai-stub/`](./2026-11-29-crawl4ai-stub/)
 
 ## Next
 
-- **Crawl4AI 独立爬虫服务**（跨 `cogniforge-ai`：`crawl/` + 第二容器；Go 再接线）— 目标日曾写 2026-11-23，仍未做
+- **Crawl4AI 真容器**（`Dockerfile.crawl` + compose 第二服务 + 生产依赖）— 接在桩之后
 - **`code_execute` / 代码节点容器强隔离**（现为本地/同源沙箱；生产强隔离可选）
 - **画布 / LLM 真·浏览器 SSE**（现有进度钩与轮询预览）
 
@@ -40,6 +40,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- Crawl4AI 接线桩（`CRAWL4AI_URL` + crawl stub）（2026-11-29）
 - 库级整体生效窗（与文档窗 AND）（2026-11-29）
 - Team 预览真·逐字 SSE（meta 带回 run_state）（2026-11-29）
 - 知识库文档下载 + 密级闸门与审计（2026-11-29）

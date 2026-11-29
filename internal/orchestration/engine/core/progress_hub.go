@@ -99,14 +99,10 @@ func deliverLocal(ev ExecutionEvent) {
 	if ev.ExecutionID == "" || ev.Type == "" {
 		return
 	}
+	// 持锁发送，避免与 unsub 关 channel 竞态
 	execHubMu.Lock()
-	subs := execHubSubs[ev.ExecutionID]
-	list := make([]*execSubscriber, 0, len(subs))
-	for s := range subs {
-		list = append(list, s)
-	}
-	execHubMu.Unlock()
-	for _, s := range list {
+	defer execHubMu.Unlock()
+	for s := range execHubSubs[ev.ExecutionID] {
 		select {
 		case s.ch <- ev:
 		default:

@@ -50,15 +50,12 @@ func (b *redisExecutionEventBus) Subscribe(ctx context.Context, executionID stri
 
 	var once sync.Once
 	unsub := func() {
-		once.Do(func() {
-			cancel()
-			_ = pubsub.Close()
-			close(out)
-		})
+		once.Do(cancel) // 仅取消；由生产者 goroutine 关闭 out，避免与发送竞态
 	}
 
 	go func() {
-		defer unsub()
+		defer close(out)
+		defer func() { _ = pubsub.Close() }()
 		for {
 			select {
 			case <-subCtx.Done():
@@ -76,6 +73,8 @@ func (b *redisExecutionEventBus) Subscribe(ctx context.Context, executionID stri
 				}
 				select {
 				case out <- ev:
+				case <-subCtx.Done():
+					return
 				default:
 				}
 			}

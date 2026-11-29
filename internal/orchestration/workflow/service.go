@@ -564,6 +564,9 @@ func (s *WorkflowService) resumeWithExtras(userID, executionID string, req *Resu
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
 			engine.PatchNodeRunProgress(executionID, nodeID, message)
 		}
+		ctx.OnDelta = func(nodeID, delta string) {
+			engine.PublishDelta(executionID, nodeID, delta)
+		}
 		engine.ApplyCheckpoint(ctx, &cp)
 		for k, v := range extras {
 			ctx.SetVariable(k, v)
@@ -667,6 +670,9 @@ func (s *WorkflowService) DebugWorkflowWithTraceID(userID, workflowID string, re
 		ctx.OnProgress = func(nodeID, message string) {
 			ctx.Logger.Logf(nodeID, "info", "%s", message)
 			engine.PatchNodeRunProgress(executionID, nodeID, message)
+		}
+		ctx.OnDelta = func(nodeID, delta string) {
+			engine.PublishDelta(executionID, nodeID, delta)
 		}
 
 		def, err := s.workflowEngine.ParseDefinition(workflow.Definition)

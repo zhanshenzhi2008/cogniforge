@@ -21,7 +21,6 @@
 
 ## Next
 
-- **画布 SSE token 级原文**（进度总线已可 Redis；切片 2 已接 Pub/Sub）
 - **code_execute 专用镜像 CD / 自定义 seccomp**（docker 已含 cap-drop / no-new-privileges）
 
 ## Later
@@ -39,6 +38,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 画布 LLM token 增量 SSE（delta 事件 + 前端追加）（2026-11-29）
 - 工作流执行 SSE Redis 总线（多副本 Pub/Sub）（2026-11-29）
 - code_execute Docker 加固（cap-drop / no-new-privileges / tmpfs）（2026-11-29）
 - code_execute Docker 支持 go（标准库 / golang 镜像）（2026-11-29）

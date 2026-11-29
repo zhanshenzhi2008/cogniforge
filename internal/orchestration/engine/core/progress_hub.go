@@ -134,6 +134,18 @@ func PublishProgress(executionID, nodeID, message string) {
 	})
 }
 
+func PublishDelta(executionID, nodeID, delta string) {
+	if delta == "" {
+		return
+	}
+	PublishExecutionEvent(ExecutionEvent{
+		Type:        "delta",
+		ExecutionID: executionID,
+		NodeID:      nodeID,
+		Message:     delta,
+	})
+}
+
 func PublishStatus(executionID, status, currentNode, waitReason, errMsg string) {
 	PublishExecutionEvent(ExecutionEvent{
 		Type:        "status",

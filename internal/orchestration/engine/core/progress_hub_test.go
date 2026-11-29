@@ -42,6 +42,22 @@ func TestProgressHub_SubscribePublish(t *testing.T) {
 func TestProgressHub_NoSubscribersNoPanic(t *testing.T) {
 	require.NotPanics(t, func() {
 		PublishProgress("nobody", "n", "x")
+		PublishDelta("nobody", "n", "tok")
 		PublishStatus("nobody", "failed", "", "", "err")
 	})
+}
+
+func TestPublishDelta(t *testing.T) {
+	id := "exec-delta-1"
+	ch, unsub := SubscribeExecution(id)
+	defer unsub()
+	PublishDelta(id, "llm-1", "你")
+	select {
+	case ev := <-ch:
+		assert.Equal(t, "delta", ev.Type)
+		assert.Equal(t, "llm-1", ev.NodeID)
+		assert.Equal(t, "你", ev.Message)
+	case <-time.After(time.Second):
+		t.Fatal("timeout waiting delta")
+	}
 }

@@ -51,6 +51,7 @@ var (
 	PatchNodeRunProgress           = core.PatchNodeRunProgress
 	PublishExecutionEvent          = core.PublishExecutionEvent
 	PublishProgress                = core.PublishProgress
+	PublishDelta                   = core.PublishDelta
 	PublishStatus                  = core.PublishStatus
 	SubscribeExecution             = core.SubscribeExecution
 	SetExecutionEventBus           = core.SetExecutionEventBus

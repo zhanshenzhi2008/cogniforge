@@ -29,6 +29,8 @@ type ExecutionContext struct {
 	OnNodeStart    func(nodeID string)
 	OnNodeEnd      func(nodeID string, status string)
 	OnProgress     func(nodeID string, message string)
+	// OnDelta LLM 流式原文片段（浏览器 SSE）；与 OnProgress 摘要可并存
+	OnDelta func(nodeID string, delta string)
 }
 
 // NewExecutionContext 创建执行上下文，可选传入 traceId

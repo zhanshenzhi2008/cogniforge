@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.55 | cogniforge-crawl 默认内存改为 512m（小机） | orjrs |
 | 2026-11-29 | v1.54 | code_execute 钉自定义 seccomp（configs/seccomp/code-execute.json） | orjrs |
 | 2026-11-29 | v1.53 | code_execute 沙箱镜像 Dockerfile.sandbox + CD 推 GHCR | orjrs |
 | 2026-11-29 | v1.52 | 工作流执行 SSE 经 Redis Pub/Sub 跨副本 | orjrs |
@@ -48,6 +49,12 @@
 
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
+
+## [变更] Crawl 默认内存 512m（2026-11-29）
+
+- **原因**：小机扛不住默认 1g + 1 CPU
+- **变更**：`docker-compose-ai.yml` 中 `cogniforge-crawl` 默认 `512m` / `0.5` CPU；可用 `CRAWL_MEM_LIMIT` 等覆盖
+- **运维**：CD **不**拷 compose，服务器本地文件需手工改后 `compose up -d cogniforge-crawl`
 
 ## [变更] code_execute 自定义 seccomp（2026-11-29）
 

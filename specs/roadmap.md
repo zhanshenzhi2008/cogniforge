@@ -21,7 +21,6 @@
 
 ## Next
 
-- **Crawl4AI 镜像 CD**（GHCR 构建 `cogniforge-crawl`）— 有 Dockerfile 后接 workflow
 - **`code_execute` / 代码节点容器强隔离**（现为本地/同源沙箱；生产强隔离可选）
 - **画布 / LLM 真·浏览器 SSE**（现有进度钩与轮询预览）
 
@@ -40,6 +39,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- Crawl4AI 镜像 CD（GHCR `cogniforge-crawl` + compose 双服务部署）（2026-11-29）
 - Crawl4AI 真容器（Dockerfile.crawl + compose）（2026-11-29）
 - Crawl4AI 接线桩（`CRAWL4AI_URL` + crawl stub）（2026-11-29）
 - 库级整体生效窗（与文档窗 AND）（2026-11-29）

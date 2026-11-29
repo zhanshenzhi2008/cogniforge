@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.48 | cogniforge-ai CD 同步推送/部署 cogniforge-crawl | orjrs |
 | 2026-11-29 | v1.47 | 容器日志轮转改走整机 daemon.json（不在各 compose 抄 logging） | orjrs |
 | 2026-11-29 | v1.46 | Crawl4AI 独立服务 cogniforge-crawl + CRAWL4AI_URL | orjrs |
 | 2026-11-27 | v1.45 | 智能体工作室部署冒烟清单（A1–A12） | orjrs |
@@ -42,11 +43,18 @@
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
 
+## [变更] Crawl4AI CD 推送 cogniforge-crawl（2026-11-29）
+
+- **原因**：compose 已引用 `ghcr.io/.../cogniforge-crawl:latest`，原先 CD 只推 `cogniforge-ai`
+- **包含**：`cogniforge-ai/.github/workflows/cd.yml` 并行 `build-crawl`（`Dockerfile.crawl`）+ deploy 拉起 `cogniforge-ai cogniforge-crawl`
+- **运维**：服务器本地 `docker-compose-ai.yml` 须已含 `cogniforge-crawl` 服务（CD **不**拷贝 compose）；Go `.env` 配 `CRAWL4AI_URL=http://cogniforge-crawl:8087`
+- **不要**把 crawl4ai 写进 `auto` 抓取链
+
 ## [变更] Crawl4AI 独立爬虫服务（2026-11-29）
 
 - **原因**：网页入库可选 `engine=crawl4ai`，与 RAG AI 进程分离
 - **包含**：`cogniforge-ai/Dockerfile.crawl`、`docker-compose-ai.yml` 服务 `cogniforge-crawl`、Go `CRAWL4AI_URL`
-- **运维**：在 Go `.env` 增加 `CRAWL4AI_URL=http://cogniforge-crawl:8087`（键名；值按部署网络）；镜像需先构建/推送 `cogniforge-crawl` 或临时 `CRAWL4AI_STUB=1`
+- **运维**：在 Go `.env` 增加 `CRAWL4AI_URL=http://cogniforge-crawl:8087`（键名；值按部署网络）；镜像由 AI 仓 CD 推送，或临时 `CRAWL4AI_STUB=1`
 - **不要**把 crawl4ai 写进 `auto` 抓取链
 
 ## 工作流冒烟（W3 审批路径）

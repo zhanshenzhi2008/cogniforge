@@ -4,6 +4,19 @@
 
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|----------|--------|
+| 2026-11-29 | v1.255 | 画布线头更大热区；关掉点击连线 | orjrs |
+| 2026-11-29 | v1.254 | 保存/试跑拦截停用小队；顶栏问题芯片 | orjrs |
+| 2026-11-29 | v1.253 | 画布绑定已停用小队时警告 | orjrs |
+| 2026-11-29 | v1.252 | 小队页名称搜索与启用状态筛选 | orjrs |
+| 2026-11-29 | v1.251 | 停用小队禁用预览/生成流水线 | orjrs |
+| 2026-11-29 | v1.250 | 小队页可启用/停用 | orjrs |
+| 2026-11-29 | v1.249 | 小队页可复制；编辑清理备用名单 | orjrs |
+| 2026-11-29 | v1.248 | 小队页可编辑名称/模式/成员 | orjrs |
+| 2026-11-28 | v1.247 | 画布 Team 可配总目标；写 last_team_goal | orjrs |
+| 2026-11-28 | v1.246 | 小队预览总目标与步数/深度用量 | orjrs |
+| 2026-11-28 | v1.245 | 小队预览展示自动换人成功提示 | orjrs |
+| 2026-11-28 | v1.244 | 小队备用工人改为成员多选 | orjrs |
+| 2026-11-28 | v1.243 | 小队自动换人：开关 + 备用工人 ID | orjrs |
 | 2026-11-28 | v1.242 | 条件运算符支持 {{变量}}；写 last_condition_operator | orjrs |
 | 2026-11-28 | v1.241 | 节点抽屉 last_* 一键复制 {{变量}} | orjrs |
 | 2026-11-28 | v1.240 | 节点抽屉折叠展示本节点写出的 last_* | orjrs |
@@ -1129,6 +1142,84 @@
 
 - **变更原因**：`config.max_depth` / `max_steps` 仅后端默认，产品不可改
 - **变更后**：新建可填；列表「限额」弹窗改深度/步数/失败重试；卡片 meta 展示
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 画布线头热区与拖线手势（2026-11-29）
+
+- **变更原因**：线头偏小难抓；点击连线与单击开抽屉抢手势
+- **变更后**：线头更大 + 隐形热区；吸附半径加大；关掉 connect-on-click；合法落点绿晕
+- **包含代码**：`WorkflowCanvas.vue`、`WorkflowFlowNode.vue`
+
+## [变更] 保存/试跑拦截停用小队（2026-11-29）
+
+- **变更原因**：仅抽屉警告不够，保存/试跑仍可带病提交
+- **变更后**：顶栏「停用小队」芯片；保存与试跑前拦截并打开首个节点
+- **包含代码**：`pages/workflows/[id].vue`、i18n
+
+## [变更] 画布绑定停用小队警告（2026-11-29）
+
+- **变更原因**：下拉只列启用小队，旧图仍可能绑停用 ID
+- **变更后**：抽屉黄字提示「已停用，运行会失败」并链到小队页
+- **包含代码**：`pages/workflows/[id].vue`、i18n
+
+## [变更] 小队页搜索与状态筛选（2026-11-29）
+
+- **变更原因**：小队增多后难找；启用/停用混排
+- **变更后**：工具栏搜索名称/描述；筛选全部/仅启用/仅停用
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 停用小队禁用预览/成图（2026-11-29）
+
+- **变更原因**：停用后仍可点预览/生成，易踩后端报错
+- **变更后**：停用时禁用预览、生成/重生成流水线与并行图（已绑定可打开）；toast 兜底
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 小队页启用/停用（2026-11-29）
+
+- **变更原因**：后端已拒跑非 active，列表无开关
+- **变更后**：启用/禁用徽章；一键切换 `status`
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 小队页复制 + 编辑清理备用名单（2026-11-29）
+
+- **变更原因**：工作流可复制，小队没有；改工人后备用名单可能残留非成员
+- **变更后**：卡片/列表「复制」新建副本（不带流水线绑定）；编辑保存时过滤备用工人
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 小队页编辑基本信息（2026-11-29）
+
+- **变更原因**：创建后只能改限额，改不了名称/模式/成员
+- **变更后**：卡片/列表「编辑」弹窗改名称、描述、模式、主管、工人
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 画布 Team 总目标 / last_team_goal（2026-11-28）
+
+- **变更原因**：引擎已支持 `config.goal`，抽屉未暴露；下游难引用展开后目标
+- **变更后**：小队节点可填总目标（`{{变量}}`）；成功写 `last_team_goal`；§11 / §11.1
+- **包含代码**：跨仓 `pages/workflows/[id].vue`、`workflowNodeSettings`；`engine/nodes/team.go`
+
+## [变更] 小队预览总目标与用量（2026-11-28）
+
+- **变更原因**：chat 支持 goal 但预览未传；触顶难察觉
+- **变更后**：可选总目标输入；展示「步数 a/b · 深度 c/d」
+- **包含代码**：`pages/teams/index.vue`、`useTeams.ts`、i18n
+
+## [变更] 小队预览自动换人成功提示（2026-11-28）
+
+- **变更原因**：自动换人成功后预览无反馈
+- **变更后**：蓝字「已自动换人：A → B」+ toast；当前角色/气泡显示名称
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 小队备用工人成员多选（2026-11-28）
+
+- **变更原因**：手填 Agent ID 易错
+- **变更后**：开启自动换人后从工人成员多选备用名单（按选择顺序换人）
+- **包含代码**：`pages/teams/index.vue`、i18n
+
+## [变更] 小队工人失败自动换人（2026-11-28）
+
+- **变更原因**：后端 `worker_auto_handoff` / fallback 名单可配，前端无入口
+- **变更后**：新建/限额勾选自动换人 + 备用工人 ID；卡片/列表「自动换人」徽章
 - **包含代码**：`pages/teams/index.vue`、i18n
 
 ## [变更] 小队工人失败重试开关（2026-11-27）
@@ -2428,7 +2519,7 @@ Mobile 问题记入 backlog，**不阻断** Web 主路径合并。
 | `end` | 是 | 「流程结束」 | （仅名称） |
 | `llm` | 是 | 模型名；流式 / t= / maxN | **model**（ID 或 `{{变量}}`）、systemPrompt、prompt（`{{变量}}`；空接 `last_agent_content`）、llmStream、temperature / maxTokens（数字或 `{{变量}}`；空/0 跟模型默认）；成功写 `last_agent_content` 与 `last_llm_model`/`tokens`/`latency_ms` |
 | `agent` | 是 | 智能体名 | **agentId**（ID 或 `{{变量}}`）、prompt（`{{变量}}`；空接 `last_agent_content` / 流程输入）；成功写 `last_agent_content` / `last_agent_id` |
-| `team` | 是 | 小队名 | **teamId**（ID 或 `{{变量}}`）、prompt/task（`{{变量}}`；空接 `last_agent_content`）；成功写 `last_agent_content` / `last_team_id` |
+| `team` | 是 | 小队名 | **teamId**（ID 或 `{{变量}}`）、prompt/task（`{{变量}}`；空接 `last_agent_content`）、**teamGoal**/goal（可选 `{{变量}}`）；成功写 `last_agent_content` / `last_team_id` / `last_team_goal`（有目标时） |
 | `search` | 是 | 库名 · 模式 · topK | **knowledgeBaseId**（ID 或 `{{变量}}`）、query（`{{变量}}`；空接 input/last_agent_content）、**searchMode**（semantic/keyword/hybrid 或 `{{变量}}`；空跟库）、topK / minScore / hybridSemanticWeight（数字或 `{{变量}}`；空跟库）、**rerankProviderId**（ID 或 `{{变量}}`；空跟库）、覆盖项；结果写 `last_search_context`/`query`/`total`/`kb_id`/`mode`/`rerank_provider_id` |
 | `subflow` | 是 | 嵌套工作流名 · 自定义入参 | **subflowWorkflowId**（ID 或 `{{变量}}`；禁自身；最多 3 层）；可选 `input` JSON（`{{变量}}`）；结果写 `last_subflow_output` / `last_subflow_workflow_id`（有 content 兼写 `last_agent_content`） |
 | `condition` | 是 | 字段 运算符 值 | **conditionField**（`{{变量}}` 展开为字段名）、**operator**（`==`/contains…或 `{{变量}}`）、value（`{{变量}}`）、description；须真/假出边；结果写 `last_condition_result`/`branch`/`field`/`operator` |
@@ -2452,6 +2543,7 @@ Mobile 问题记入 backlog，**不阻断** Web 主路径合并。
 | `last_agent_content` | llm / agent / team / subflow | 文本输出；subflow 仅当结果含 content |
 | `last_agent_id` | agent / team | Agent ID；Team 写活跃成员 |
 | `last_team_id` | team | 小队 ID |
+| `last_team_goal` | team | 展开后的总目标；未填不写 |
 | `last_llm_model` | llm | 实际模型名 |
 | `last_llm_tokens` | llm | 总 token |
 | `last_llm_latency_ms` | llm | 延迟毫秒 |

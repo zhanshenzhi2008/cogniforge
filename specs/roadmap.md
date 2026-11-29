@@ -39,6 +39,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 工作流编辑顶栏图标化（小屏单行）（2026-11-29）
 - Crawl4AI 镜像 CD（GHCR `cogniforge-crawl` + compose 双服务部署）（2026-11-29）
 - Crawl4AI 真容器（Dockerfile.crawl + compose）（2026-11-29）
 - Crawl4AI 接线桩（`CRAWL4AI_URL` + crawl stub）（2026-11-29）

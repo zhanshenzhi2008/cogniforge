@@ -495,3 +495,53 @@ func TestSearchByUser_EmptyAllowlistSkipsRAG(t *testing.T) {
 
 	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
 }
+
+func TestDownloadDocument_ClearanceAndMissingFile(t *testing.T) {
+	requireDB(t)
+
+	userID := "test_kb_download"
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+	database.DB.Where("id = ?", userID).Delete(&model.User{})
+	require.NoError(t, database.DB.Create(&model.User{
+		ID: userID, Name: userID, Email: userID + "@t.local", Password: "x", Role: "user", Status: "active",
+		MaxSecurityLevel: model.DocSecurityInternal,
+	}).Error)
+
+	service := NewKnowledgeService(nil)
+	kb, err := service.CreateKnowledgeBase(userID, &CreateKBRequest{Name: "Download KB"})
+	require.NoError(t, err)
+
+	tmp, err := os.CreateTemp("", "cf-dl-*.txt")
+	require.NoError(t, err)
+	_, _ = tmp.WriteString("hello download")
+	require.NoError(t, tmp.Close())
+	t.Cleanup(func() { _ = os.Remove(tmp.Name()) })
+
+	doc := model.Document{
+		ID: "doc_dl_1", KnowledgeBaseID: kb.ID, UserID: userID,
+		Name: "policy", FileName: "policy.txt", FileType: "txt",
+		FilePath: tmp.Name(), Status: "completed",
+		LifecycleStatus: model.DocLifecyclePublished,
+		SecurityLevel:   model.DocSecuritySecret,
+	}
+	require.NoError(t, database.DB.Create(&doc).Error)
+
+	t.Setenv("KB_ENFORCE_SECURITY_LEVEL", "1")
+	_, err = service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.ErrorIs(t, err, ErrDownloadForbidden)
+
+	t.Setenv("KB_ENFORCE_SECURITY_LEVEL", "0")
+	file, err := service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "policy.txt", file.FileName)
+	assert.Equal(t, tmp.Name(), file.Path)
+
+	doc.FilePath = "/tmp/cf-missing-download-xyz"
+	require.NoError(t, database.DB.Save(&doc).Error)
+	_, err = service.DownloadDocument(userID, kb.ID, doc.ID)
+	require.ErrorIs(t, err, ErrDownloadFileMissing)
+
+	database.DB.Where("id = ?", doc.ID).Delete(&model.Document{})
+	database.DB.Where("user_id = ?", userID).Delete(&model.KnowledgeBase{})
+	database.DB.Where("id = ?", userID).Delete(&model.User{})
+}

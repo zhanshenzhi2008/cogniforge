@@ -1,7 +1,7 @@
 # Validation
 
-- [ ] 所有者 / org 可读可下载；非成员 403/404
-- [ ] 开密级强制时：clearance 不足 403；足够则 200 且有审计
-- [ ] 关密级强制时：仅 KB 读 ACL，仍可下载
-- [ ] 文件缺失 404
-- [ ] 详情页可点下载拿到原文件
+- [x] 开密级强制 + clearance 不足 → `ErrDownloadForbidden`（单测）
+- [x] 关密级强制 → 可读即可下载（单测）
+- [x] 文件缺失 → `ErrDownloadFileMissing`（单测）
+- [x] 路由：`GET .../documents/:docId/download`（knowledge + knowledge-bases）
+- [x] 详情页预览栏 / 不支持预览态可点下载

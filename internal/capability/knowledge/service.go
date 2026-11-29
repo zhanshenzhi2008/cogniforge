@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,6 +23,18 @@ import (
 	"cogniforge/internal/model"
 	"cogniforge/internal/shared/secaudit"
 )
+
+var (
+	ErrDownloadForbidden   = errors.New("无权下载该文档")
+	ErrDownloadNotFound    = errors.New("文档不存在")
+	ErrDownloadFileMissing = errors.New("文件不存在或不可读")
+)
+
+// DownloadFile 供 HTTP 层 FileAttachment 使用
+type DownloadFile struct {
+	Path     string
+	FileName string
+}
 
 // enforceKBSecurityLevel 金融扩展：KB_ENFORCE_SECURITY_LEVEL=1 时按人侧 clearance 过滤检索
 func enforceKBSecurityLevel() bool {
@@ -352,6 +365,53 @@ func (s *KnowledgeService) GetDocument(userID, kbID, docID string) (*DocumentPre
 		out.PreviewNote = "该格式暂不支持在线预览，请下载后查看"
 	}
 	return out, nil
+}
+
+// DownloadDocument 下载原文件：知识库可读；开密级强制时再验 clearance，并写审计
+func (s *KnowledgeService) DownloadDocument(userID, kbID, docID string) (*DownloadFile, error) {
+	if _, err := s.loadKBForRead(userID, kbID); err != nil {
+		return nil, err
+	}
+
+	var doc model.Document
+	if err := s.db.Where("id = ? AND knowledge_base_id = ?", docID, kbID).First(&doc).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, ErrDownloadNotFound
+		}
+		return nil, fmt.Errorf("查询文档失败")
+	}
+
+	clearance := ""
+	if enforceKBSecurityLevel() {
+		clearance = s.resolveUserClearance(userID)
+		if !doc.AccessibleByClearance(clearance) {
+			s.writeSecurityAudit(userID, "document_download", "document", docID, kbID, "", clearance, "denied",
+				fmt.Sprintf("security_level=%s", doc.SecurityLevel))
+			return nil, ErrDownloadForbidden
+		}
+	}
+
+	path := filepath.Clean(doc.FilePath)
+	if path == "" || path == "." {
+		return nil, ErrDownloadFileMissing
+	}
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() {
+		return nil, ErrDownloadFileMissing
+	}
+
+	name := strings.TrimSpace(doc.FileName)
+	if name == "" {
+		name = strings.TrimSpace(doc.Name)
+	}
+	if name == "" {
+		name = docID
+	}
+
+	s.writeSecurityAudit(userID, "document_download", "document", docID, kbID, "", clearance, "success",
+		fmt.Sprintf("security_level=%s file=%q", doc.SecurityLevel, name))
+
+	return &DownloadFile{Path: path, FileName: name}, nil
 }
 
 // UpdateDocumentContent 覆盖文本类文档文件内容，默认触发重新解析

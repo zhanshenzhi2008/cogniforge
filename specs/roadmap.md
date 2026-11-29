@@ -21,8 +21,8 @@
 
 ## Next
 
-- **`code_execute` / 代码节点容器强隔离**（现为本地/同源沙箱；生产强隔离可选）
 - **画布 / LLM 真·浏览器 SSE**（现有进度钩与轮询预览）
+- **code_execute 强隔离增强**（专用镜像 CD、go 容器、seccomp；切片 1 已可 `BACKEND=docker`）
 
 ## Later
 
@@ -39,6 +39,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- code_execute Docker 后端切片 1（`CODE_EXECUTE_BACKEND=docker`；python/js）（2026-11-29）
 - 工作流编辑顶栏图标化（小屏单行）（2026-11-29）
 - Crawl4AI 镜像 CD（GHCR `cogniforge-crawl` + compose 双服务部署）（2026-11-29）
 - Crawl4AI 真容器（Dockerfile.crawl + compose）（2026-11-29）

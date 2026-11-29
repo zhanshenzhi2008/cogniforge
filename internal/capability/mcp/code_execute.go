@@ -18,10 +18,12 @@ const (
 	codeMaxTimeout     = 60
 
 	codeDockerMem   = "128m"
+	codeDockerGoMem = "256m" // go 编译稍吃内存
 	codeDockerCPUs  = "0.5"
 	codeDockerPIDs  = "64"
 	codeDockerPyImg = "python:3.12-slim"
 	codeDockerJSImg = "node:22-alpine"
+	codeDockerGoImg = "golang:1.24-alpine"
 )
 
 // ExecuteSandboxedCode 沙箱执行（与内置 MCP code_execute_* 同源；backend=local|docker）
@@ -53,6 +55,11 @@ func codeDockerImage(language string) string {
 			return img
 		}
 		return codeDockerJSImg
+	case "go":
+		if img := strings.TrimSpace(os.Getenv("CODE_EXECUTE_DOCKER_IMAGE_GO")); img != "" {
+			return img
+		}
+		return codeDockerGoImg
 	default:
 		return ""
 	}
@@ -216,24 +223,34 @@ func buildLocalCodeCommand(ctx context.Context, language, code, dir string) (*ex
 // buildDockerCodeCommand 用官方 slim/alpine 镜像跑脚本；无网络、限内存/CPU/pids。
 func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*exec.Cmd, error) {
 	lang := strings.ToLower(language)
-	var scriptName string
 	var runArgs []string
+	mem := codeDockerMem
 	switch lang {
 	case "python":
-		scriptName = "main.py"
-		if err := os.WriteFile(filepath.Join(dir, scriptName), []byte(code), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "main.py"), []byte(code), 0o600); err != nil {
 			return nil, err
 		}
-		runArgs = []string{"python", "-I", "-B", "/work/" + scriptName}
+		runArgs = []string{"python", "-I", "-B", "/work/main.py"}
 	case "javascript", "js", "node":
 		lang = "javascript"
-		scriptName = "main.js"
-		if err := os.WriteFile(filepath.Join(dir, scriptName), []byte(code), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(code), 0o600); err != nil {
 			return nil, err
 		}
-		runArgs = []string{"node", "/work/" + scriptName}
+		runArgs = []string{"node", "/work/main.js"}
 	case "go":
-		return nil, fmt.Errorf("docker 后端暂不支持 go，请设 CODE_EXECUTE_BACKEND=local 或改用 python/javascript")
+		mem = codeDockerGoMem
+		src := code
+		if !strings.Contains(src, "package ") {
+			src = "package main\n\n" + src
+		}
+		if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o600); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module cf-sandbox\n\ngo 1.24\n"), 0o600); err != nil {
+			return nil, err
+		}
+		// 无网络：仅标准库；GOPROXY=off 避免误拉依赖
+		runArgs = []string{"env", "GOPROXY=off", "go", "run", "."}
 	default:
 		return nil, fmt.Errorf("不支持的语言: %s", language)
 	}
@@ -251,7 +268,7 @@ func buildDockerCodeCommand(ctx context.Context, language, code, dir string) (*e
 	args := []string{
 		"run", "--rm",
 		"--network", "none",
-		"--memory", codeDockerMem,
+		"--memory", mem,
 		"--cpus", codeDockerCPUs,
 		"--pids-limit", codeDockerPIDs,
 		"-v", dir + ":/work",

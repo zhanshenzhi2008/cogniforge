@@ -78,7 +78,7 @@ var BuiltInMcpServers = []McpServer{
 		Name:    "代码执行",
 		Enabled: true,
 		Metadata: JSONBMap{
-			"description": "沙箱执行 Python / Go / JavaScript。默认本地子进程；CODE_EXECUTE_BACKEND=docker 时 python/js 走无网络容器。CODE_EXECUTE_DISABLED=1 可关。",
+			"description": "沙箱执行 Python / Go / JavaScript。默认本地子进程；CODE_EXECUTE_BACKEND=docker 时三者均可走无网络容器（go 仅标准库）。CODE_EXECUTE_DISABLED=1 可关。",
 			"tools":       []string{"code_execute_python", "code_execute_go", "code_execute_javascript"},
 		},
 	},

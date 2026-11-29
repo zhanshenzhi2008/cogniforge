@@ -21,7 +21,7 @@
 
 ## Next
 
-- **code_execute 强隔离增强**（专用镜像 CD、go 容器、seccomp；切片 1 已可 `BACKEND=docker`）
+- **code_execute 强隔离增强**（专用镜像 CD、seccomp；docker 已含 python/js/go）
 - **画布 SSE 增强**（多副本总线、token 级原文；切片 1 已可 `/events`）
 
 ## Later
@@ -39,6 +39,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- code_execute Docker 支持 go（标准库 / golang 镜像）（2026-11-29）
 - 工作流执行浏览器 SSE 切片 1（`/events` + 前端优先推送）（2026-11-29）
 - code_execute Docker 后端切片 1（`CODE_EXECUTE_BACKEND=docker`；python/js）（2026-11-29）
 - 工作流编辑顶栏图标化（小屏单行）（2026-11-29）

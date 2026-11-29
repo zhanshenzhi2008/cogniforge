@@ -3,6 +3,7 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-11-29 | v1.50 | code_execute docker 后端支持 go（标准库 / golang 镜像） | orjrs |
 | 2026-11-29 | v1.49 | code_execute 可选 CODE_EXECUTE_BACKEND=docker（python/js） | orjrs |
 | 2026-11-29 | v1.48 | cogniforge-ai CD 同步推送/部署 cogniforge-crawl | orjrs |
 | 2026-11-29 | v1.47 | 容器日志轮转改走整机 daemon.json（不在各 compose 抄 logging） | orjrs |
@@ -44,12 +45,18 @@
 - **原因**：工作室优先/中期能力已合入本地 develop，需部署后人工勾选
 - **落地**：见下文「智能体工作室冒烟（A1–A12）」；含 `agent_versions` AutoMigrate
 
+## [变更] code_execute Docker 支持 Go（2026-11-29）
+
+- **原因**：切片 1 仅 python/js；补 go 官方镜像无网络执行
+- **能力**：`golang:1.24-alpine`（可 `CODE_EXECUTE_DOCKER_IMAGE_GO` 覆盖）；`GOPROXY=off` 仅标准库；内存上限 256m
+- **不要**：指望容器内 `go get` 第三方包（无网络）
+
 ## [变更] code_execute 可选 Docker 后端（2026-11-29）
 
 - **原因**：本地子进程与 API 同机；生产可开无网络容器隔离
 - **开关**：`CODE_EXECUTE_BACKEND=docker`（默认 `local`）；仍可用 `CODE_EXECUTE_DISABLED=1` 全关
-- **能力**：python / javascript；`--network none` + 内存 128m / CPU 0.5 / pids 64；镜像可用 `CODE_EXECUTE_DOCKER_IMAGE_PYTHON` / `_NODE` 覆盖
-- **运维**：宿主机需 `docker` CLI；若 cogniforge API 本身在容器内，需挂载 `/var/run/docker.sock`（自行评估风险）。`go` 暂不支持 docker 后端
+- **能力**：python / javascript / go；`--network none` + 内存 128m（go 256m）/ CPU 0.5 / pids 64；镜像可用 `CODE_EXECUTE_DOCKER_IMAGE_PYTHON` / `_NODE` / `_GO` 覆盖
+- **运维**：宿主机需 `docker` CLI；若 cogniforge API 本身在容器内，需挂载 `/var/run/docker.sock`（自行评估风险）
 - **不要**：未评估 socket 权限就对不可信租户默认开 docker
 
 ## [变更] Crawl4AI CD 推送 cogniforge-crawl（2026-11-29）
@@ -196,7 +203,7 @@
 
 ## [变更] MCP 工具运维开关（2026-10-15）
 
-- **code_execute**：默认本地子进程（需 `python3` / `node` / `go`）；可选 `CODE_EXECUTE_BACKEND=docker`（python/js 无网络容器）；生产若暂不开放设 `CODE_EXECUTE_DISABLED=1`
+- **code_execute**：默认本地子进程（需 `python3` / `node` / `go`）；可选 `CODE_EXECUTE_BACKEND=docker`（python/js/go 无网络容器；go 仅标准库）；生产若暂不开放设 `CODE_EXECUTE_DISABLED=1`
 - **知识密级检索**：金融场景设 `KB_ENFORCE_SECURITY_LEVEL=1`，并在「角色」里配置 `max_security_level`；未开开关时密级字段只存不滤
 - **密级 UI**：通用版默认隐藏文档密级 / clearance / 审计 Tab；金融构建前端时加 `NUXT_PUBLIC_SHOW_SECURITY_LEVEL=1`（Docker build-arg 同名）
 - **web_search**：读 `TAVILY_API_KEY`（空则 keyless）；见 `.env.example`

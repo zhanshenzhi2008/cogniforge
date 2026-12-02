@@ -20,41 +20,29 @@ import (
 
 // Skill 技能模板表
 type Skill struct {
-	ID           string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	UserID       string         `gorm:"type:varchar(64);index" json:"user_id"` // 空 = 内置，全局可用
-	Name         string         `gorm:"type:varchar(255);not null" json:"name"`
-	Description  string         `gorm:"type:text" json:"description"`
-	Icon         string         `gorm:"type:varchar(50)" json:"icon"` // emoji
-
-	// 指令部分（代替原来的 SystemPrompt）
-	Instructions string     `gorm:"type:text" json:"instructions"` // 核心指令，含约束和 Few-shot
-	Examples     JSONBArray `gorm:"type:jsonb" json:"examples"`     // ["{\"role\":\"user\",\"content\":\"...\"}",...]
-
-	// 参考数据
-	References JSONBArray `gorm:"type:jsonb" json:"references"` // [ReferenceItem, ...]
-
-	// 约束规则
-	Constraints JSONBArray `gorm:"type:jsonb" json:"constraints"` // ["禁止xxx", "必须xxx", ...]
-
-	// 配置
-	Model       string     `gorm:"type:varchar(100)" json:"model"`
-	McpServers  JSONBArray `gorm:"type:jsonb" json:"mcp_servers"`  // MCP Server ID 列表
-	MemoryType  string     `gorm:"type:varchar(50)" json:"memory_type"`
-	MemoryTurns int        `gorm:"default:10" json:"memory_turns"`
-
-	// 分类与标签
-	Category string     `gorm:"type:varchar(100)" json:"category"`     // coding/data/research/creative
-	Tags     JSONBArray `gorm:"type:jsonb" json:"tags"`               // ["python","sql"]
-	Version  string     `gorm:"type:varchar(20)" json:"version"`      // v1.0
-	Author   string     `gorm:"type:varchar(100)" json:"author"`      // 作者/来源
-
-	// 元数据
-	IsBuiltIn  bool      `gorm:"default:false" json:"is_built_in"`
-	SortOrder  int       `gorm:"default:0" json:"sort_order"`
-	UsageCount int        `gorm:"default:0" json:"usage_count"` // 被使用次数
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
-	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+	ID           string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	UserID       string         `gorm:"type:varchar(64);index;comment:用户ID 空=内置全局" json:"user_id"`
+	Name         string         `gorm:"type:varchar(255);not null;comment:名称" json:"name"`
+	Description  string         `gorm:"type:text;comment:描述" json:"description"`
+	Icon         string         `gorm:"type:varchar(50);comment:图标emoji" json:"icon"`
+	Instructions string         `gorm:"type:text;comment:核心指令" json:"instructions"`
+	Examples     JSONBArray     `gorm:"type:jsonb;comment:Few-shot示例" json:"examples"`
+	References   JSONBArray     `gorm:"type:jsonb;comment:参考数据" json:"references"`
+	Constraints  JSONBArray     `gorm:"type:jsonb;comment:约束规则" json:"constraints"`
+	Model        string         `gorm:"type:varchar(100);comment:模型" json:"model"`
+	McpServers   JSONBArray     `gorm:"type:jsonb;comment:MCP Server ID列表" json:"mcp_servers"`
+	MemoryType   string         `gorm:"type:varchar(50);comment:记忆类型" json:"memory_type"`
+	MemoryTurns  int            `gorm:"default:10;comment:记忆轮数" json:"memory_turns"`
+	Category     string         `gorm:"type:varchar(100);comment:分类" json:"category"`
+	Tags         JSONBArray     `gorm:"type:jsonb;comment:标签" json:"tags"`
+	Version      string         `gorm:"type:varchar(20);comment:版本" json:"version"`
+	Author       string         `gorm:"type:varchar(100);comment:作者" json:"author"`
+	IsBuiltIn    bool           `gorm:"default:false;comment:是否内置" json:"is_built_in"`
+	SortOrder    int            `gorm:"default:0;comment:排序" json:"sort_order"`
+	UsageCount   int            `gorm:"default:0;comment:使用次数" json:"usage_count"`
+	CreatedAt    time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt    time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt    gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (Skill) TableName() string {

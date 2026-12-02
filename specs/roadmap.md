@@ -38,6 +38,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 空机建库纯 SQL + GORM 表/列 COMMENT（`scripts/pgsql/*.sql` + model comment）（2026-12-02）— [`specs/2026-12-02-db-init-comments/`](./2026-12-02-db-init-comments/)
 - code_execute 自定义 seccomp（钉 moby default 基线）（2026-11-29）
 - code_execute 沙箱镜像 CD（`cogniforge-sandbox` GHCR）（2026-11-29）
 - 画布 LLM token 增量 SSE（delta 事件 + 前端追加）（2026-11-29）

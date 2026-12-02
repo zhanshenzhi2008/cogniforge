@@ -3,6 +3,10 @@
 ## [变更记录]
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|---------|--------|
+| 2026-12-02 | v1.59 | 建库 SQL 归入 scripts/pgsql/（标明 PostgreSQL） | orjrs |
+| 2026-12-02 | v1.58 | 重装清单 scripts/README + 03-verify；启动补种默认角色 | orjrs |
+| 2026-12-02 | v1.57 | 建库改为纯 SQL（01/02）；sh 仅薄封装 | orjrs |
+| 2026-12-02 | v1.56 | 重装后先跑 scripts/init-db.sh；表/列 COMMENT 由 GORM 写入 | orjrs |
 | 2026-11-29 | v1.55 | cogniforge-crawl 默认内存改为 512m（小机） | orjrs |
 | 2026-11-29 | v1.54 | code_execute 钉自定义 seccomp（configs/seccomp/code-execute.json） | orjrs |
 | 2026-11-29 | v1.53 | code_execute 沙箱镜像 Dockerfile.sandbox + CD 推 GHCR | orjrs |
@@ -33,12 +37,24 @@
 | 2026-08-15 | v1.28 | 模型配置走 Redis；cogniforge-ai 增加 REDIS_HOST | orjrs |
 | 2026-08-15 | v1.27 | Python LLM 回调 Go；cogniforge-ai 增加 COGNIFORGE_API_URL | orjrs |
 
+## [变更] 空机建库 init-db + 表/列 COMMENT（2026-12-02）
+
+- **原因**：PG 重装后仅有空实例时，Go 连不上 `dbname=cogniforge` 会一直 Restarting；CD 只 pull/up，不建库
+- **人工完整清单**：见 [`scripts/README.md`](../../scripts/README.md)
+- **SQL（PostgreSQL，目录 `scripts/pgsql/`）**：
+  1. [`scripts/pgsql/01-create-database.sql`](../../scripts/pgsql/01-create-database.sql)（连 `postgres`）
+  2. [`scripts/pgsql/02-extensions.sql`](../../scripts/pgsql/02-extensions.sql)（连 `cogniforge`）
+  3. 启动服务后 [`scripts/pgsql/03-verify.sql`](../../scripts/pgsql/03-verify.sql) 验收
+- **启动自动**：建表 + COMMENT、首启管理员、默认角色/权限、供应商占位、配额策略
+- **规格**：`specs/2026-12-02-db-init-comments/`
+
 ## [变更] 容器日志轮转走 daemon.json（2026-11-29）
 
 - **原因**：同机 Mongo 等容器默认 `json-file` 不限大小，`*-json.log` 可涨到约 10G，拖垮磁盘与 CD
 - **做法**：只改服务器 `/etc/docker/daemon.json` 的 `log-opts`（`max-size=50m`、`max-file=3`），**不要**在各业务 compose 抄 `logging`/`x-logging`
 - **细则**：vibecoding-tools `deploy` skill §七·六·五；全局规则 `global-coding.mdc` §5.1
 - **运维**：已撑爆先 `truncate -s 0` 对应 `*-json.log`（不删数据）；`reload docker` 后对旧容器 `compose up -d --force-recreate` 才吃到新上限
+
 
 ## [变更] 工作流部署冒烟清单（2026-11-26）
 

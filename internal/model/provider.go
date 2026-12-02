@@ -15,28 +15,28 @@ const (
 
 // AIProvider AI供应商配置表
 type AIProvider struct {
-	ID                 string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	Name               string         `gorm:"type:varchar(100);not null" json:"name"`            // 配置名称
-	Provider           string         `gorm:"type:varchar(50);not null;index" json:"provider"`   // 厂商键，卡片小字用它：openai | zhipu | deepseek | custom 等。聊天请求仍走 OpenAI 兼容路径。
-	BaseURL            string         `gorm:"type:varchar(500)" json:"base_url"`                 // API端点
-	APIKey             string         `gorm:"type:varchar(500);not null" json:"api_key"`         // API密钥
-	DefaultModel       string         `gorm:"type:varchar(100)" json:"default_model"`            // 对话默认模型
-	EmbeddingModel     string         `gorm:"type:varchar(100)" json:"embedding_model"`          // 向量模型；空则对话模型不当向量用
-	RerankModel        string         `gorm:"type:varchar(100)" json:"rerank_model"`             // 重排序模型；空且仅 rerank 能力时可用 default_model
-	Capabilities       string         `gorm:"type:varchar(64);default:chat" json:"capabilities"` // chat,embedding,web_fetch,rerank
-	ExtraHeaders       JSONBMap       `gorm:"type:jsonb" json:"extra_headers"`                   // 额外请求头（如OpenRouter的HTTP-Referer）
-	OwnerUserID        string         `gorm:"type:varchar(64);index:idx_owner_user_id" json:"owner_user_id"` // 创建者
-	Scope              string         `gorm:"type:varchar(20);default:'private';index:idx_scope" json:"scope"` // private | public
-	IsEnabled          bool           `gorm:"default:false" json:"is_enabled"`                   // 是否启用
-	IsDefault          bool           `gorm:"default:false;index" json:"is_default"`             // 全站对话默认（仅 public）
-	IsDefaultEmbedding bool           `gorm:"default:false;index" json:"is_default_embedding"`   // 全站向量默认（仅 public）
-	Priority           int            `gorm:"default:0" json:"priority"`                         // 优先级
-	Status             string         `gorm:"type:varchar(20);default:'active'" json:"status"`   // active | error | testing
-	LastTestAt         *time.Time     `json:"last_test_at"`                                      // 上次测试时间
-	LastError          string         `gorm:"type:text" json:"last_error"`                       // 上次错误信息
-	CreatedAt          time.Time      `json:"created_at"`
-	UpdatedAt          time.Time      `json:"updated_at"`
-	DeletedAt          gorm.DeletedAt `gorm:"index" json:"-"`
+	ID                 string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	Name               string         `gorm:"type:varchar(100);not null;comment:配置名称" json:"name"`
+	Provider           string         `gorm:"type:varchar(50);not null;index;comment:厂商键 openai/zhipu/deepseek/custom" json:"provider"`
+	BaseURL            string         `gorm:"type:varchar(500);comment:API端点" json:"base_url"`
+	APIKey             string         `gorm:"type:varchar(500);not null;comment:API密钥密文" json:"api_key"`
+	DefaultModel       string         `gorm:"type:varchar(100);comment:对话默认模型" json:"default_model"`
+	EmbeddingModel     string         `gorm:"type:varchar(100);comment:向量模型" json:"embedding_model"`
+	RerankModel        string         `gorm:"type:varchar(100);comment:重排序模型" json:"rerank_model"`
+	Capabilities       string         `gorm:"type:varchar(64);default:chat;comment:能力 chat,embedding,web_fetch,rerank" json:"capabilities"`
+	ExtraHeaders       JSONBMap       `gorm:"type:jsonb;comment:额外请求头" json:"extra_headers"`
+	OwnerUserID        string         `gorm:"type:varchar(64);index:idx_owner_user_id;comment:创建者用户ID" json:"owner_user_id"`
+	Scope              string         `gorm:"type:varchar(20);default:'private';index:idx_scope;comment:可见范围 private/public" json:"scope"`
+	IsEnabled          bool           `gorm:"default:false;comment:是否启用" json:"is_enabled"`
+	IsDefault          bool           `gorm:"default:false;index;comment:全站对话默认" json:"is_default"`
+	IsDefaultEmbedding bool           `gorm:"default:false;index;comment:全站向量默认" json:"is_default_embedding"`
+	Priority           int            `gorm:"default:0;comment:优先级" json:"priority"`
+	Status             string         `gorm:"type:varchar(20);default:'active';comment:状态 active/error/testing" json:"status"`
+	LastTestAt         *time.Time     `gorm:"comment:上次测试时间" json:"last_test_at"`
+	LastError          string         `gorm:"type:text;comment:上次错误信息" json:"last_error"`
+	CreatedAt          time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt          time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt          gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (AIProvider) TableName() string {

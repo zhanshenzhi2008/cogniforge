@@ -13,13 +13,13 @@ import (
 
 // KnowledgeFolder 知识库目录（用户侧分组）
 type KnowledgeFolder struct {
-	ID        string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	UserID    string         `gorm:"type:varchar(64);not null;uniqueIndex:uk_kb_folder_user_name;index:idx_kb_folder_user" json:"user_id"`
-	Name      string         `gorm:"type:varchar(100);not null;uniqueIndex:uk_kb_folder_user_name" json:"name"`
-	SortOrder int            `gorm:"default:0" json:"sort_order"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	ID        string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	UserID    string         `gorm:"type:varchar(64);not null;uniqueIndex:uk_kb_folder_user_name;index:idx_kb_folder_user;comment:用户ID" json:"user_id"`
+	Name      string         `gorm:"type:varchar(100);not null;uniqueIndex:uk_kb_folder_user_name;comment:目录名" json:"name"`
+	SortOrder int            `gorm:"default:0;comment:排序" json:"sort_order"`
+	CreatedAt time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (KnowledgeFolder) TableName() string {
@@ -28,51 +28,43 @@ func (KnowledgeFolder) TableName() string {
 
 // KnowledgeBase 知识库表
 type KnowledgeBase struct {
-	ID             string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	UserID         string         `gorm:"type:varchar(64);not null;index;index:idx_kb_user_storage,priority:1" json:"user_id"`
-	FolderID       string         `gorm:"type:varchar(64);index:idx_kb_folder_id" json:"folder_id"` // 空=未分类
-	Name           string         `gorm:"type:varchar(255);not null" json:"name"`
-	StorageDir     string         `gorm:"type:varchar(120);index:idx_kb_user_storage,priority:2" json:"storage_dir"` // 文件目录名，取知识库名；检索仍用 ID
-	Description    string         `gorm:"type:text" json:"description"`
-	VectorDB       string         `gorm:"type:varchar(50);default:'pgvector'" json:"vector_db"` // pgvector, chroma, qdrant, weaviate
-	EmbeddingModel string         `gorm:"type:varchar(100);default:'text-embedding-ada-002'" json:"embedding_model"`
-	// 默认分段（上传时可覆盖）
-	ChunkSize      int            `gorm:"default:512" json:"chunk_size"`
-	ChunkOverlap   int            `gorm:"default:50" json:"chunk_overlap"`
-	SplitMode      string         `gorm:"type:varchar(32);default:'recursive'" json:"split_mode"` // recursive | fixed | separator
-	SplitSeparator string         `gorm:"type:varchar(64);default:''" json:"split_separator"`
-	// 检索参数（兼容字段：与当前 search_mode 对应的 TopK / 阈值同步）
-	RagTopK     int     `gorm:"default:5" json:"rag_top_k"`
-	RagMinScore float64 `gorm:"type:double precision;default:0.3" json:"rag_min_score"`
-	// 三种检索各自的 TopK / 最低分
-	RagTopKSemantic     int     `gorm:"default:5" json:"rag_top_k_semantic"`
-	RagMinScoreSemantic float64 `gorm:"type:double precision;default:0.3" json:"rag_min_score_semantic"`
-	RagTopKKeyword      int     `gorm:"default:5" json:"rag_top_k_keyword"`
-	RagMinScoreKeyword  float64 `gorm:"type:double precision;default:0.3" json:"rag_min_score_keyword"`
-	RagTopKHybrid       int     `gorm:"default:5" json:"rag_top_k_hybrid"`
-	RagMinScoreHybrid   float64 `gorm:"type:double precision;default:0.3" json:"rag_min_score_hybrid"`
-	// 混合检索：语义权重（关键词权重 = 1 - 本值）
-	HybridSemanticWeight float64 `gorm:"type:double precision;default:0.7" json:"hybrid_semantic_weight"`
-	// 检索方式：semantic | keyword | hybrid（实际混合/关键字引擎后续接入，先落配置）
-	SearchMode string `gorm:"type:varchar(32);default:'semantic'" json:"search_mode"`
-	// 各检索方式是否开启 Rerank，以及选用的 Rerank 供应商（须具备 rerank 能力）
-	RerankSemantic           bool   `gorm:"default:false" json:"rerank_semantic"`
-	RerankKeyword            bool   `gorm:"default:false" json:"rerank_keyword"`
-	RerankHybrid             bool   `gorm:"default:false" json:"rerank_hybrid"`
-	RerankProviderSemantic   string `gorm:"type:varchar(64);default:''" json:"rerank_provider_semantic"`
-	RerankProviderKeyword    string `gorm:"type:varchar(64);default:''" json:"rerank_provider_keyword"`
-	RerankProviderHybrid     string `gorm:"type:varchar(64);default:''" json:"rerank_provider_hybrid"`
-	// 可见性：private=仅所有者；org=本部署全体登录用户可读（仅所有者可写；非部门/组织表）
-	Visibility string `gorm:"type:varchar(32);default:'private'" json:"visibility"`
-	Status     string `gorm:"type:varchar(50);default:'active'" json:"status"`
-	// 库级生效窗（空=不限制）；与文档 effective/expire AND
-	EffectiveAt *time.Time `json:"effective_at,omitempty"`
-	ExpireAt    *time.Time `json:"expire_at,omitempty"`
-	Metadata    JSONBMap       `gorm:"type:jsonb" json:"metadata"`
-	DocCount    int            `gorm:"default:0" json:"doc_count"` // 文档数量
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+	ID                       string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	UserID                   string         `gorm:"type:varchar(64);not null;index;index:idx_kb_user_storage,priority:1;comment:用户ID" json:"user_id"`
+	FolderID                 string         `gorm:"type:varchar(64);index:idx_kb_folder_id;comment:目录ID 空=未分类" json:"folder_id"`
+	Name                     string         `gorm:"type:varchar(255);not null;comment:名称" json:"name"`
+	StorageDir               string         `gorm:"type:varchar(120);index:idx_kb_user_storage,priority:2;comment:文件目录名" json:"storage_dir"`
+	Description              string         `gorm:"type:text;comment:描述" json:"description"`
+	VectorDB                 string         `gorm:"type:varchar(50);default:'pgvector';comment:向量库类型" json:"vector_db"`
+	EmbeddingModel           string         `gorm:"type:varchar(100);default:'text-embedding-ada-002';comment:向量模型" json:"embedding_model"`
+	ChunkSize                int            `gorm:"default:512;comment:默认分块大小" json:"chunk_size"`
+	ChunkOverlap             int            `gorm:"default:50;comment:分块重叠" json:"chunk_overlap"`
+	SplitMode                string         `gorm:"type:varchar(32);default:'recursive';comment:切分模式" json:"split_mode"`
+	SplitSeparator           string         `gorm:"type:varchar(64);default:'';comment:切分分隔符" json:"split_separator"`
+	RagTopK                  int            `gorm:"default:5;comment:兼容TopK" json:"rag_top_k"`
+	RagMinScore              float64        `gorm:"type:double precision;default:0.3;comment:兼容最低分" json:"rag_min_score"`
+	RagTopKSemantic          int            `gorm:"default:5;comment:语义TopK" json:"rag_top_k_semantic"`
+	RagMinScoreSemantic      float64        `gorm:"type:double precision;default:0.3;comment:语义最低分" json:"rag_min_score_semantic"`
+	RagTopKKeyword           int            `gorm:"default:5;comment:关键词TopK" json:"rag_top_k_keyword"`
+	RagMinScoreKeyword       float64        `gorm:"type:double precision;default:0.3;comment:关键词最低分" json:"rag_min_score_keyword"`
+	RagTopKHybrid            int            `gorm:"default:5;comment:混合TopK" json:"rag_top_k_hybrid"`
+	RagMinScoreHybrid        float64        `gorm:"type:double precision;default:0.3;comment:混合最低分" json:"rag_min_score_hybrid"`
+	HybridSemanticWeight     float64        `gorm:"type:double precision;default:0.7;comment:混合语义权重" json:"hybrid_semantic_weight"`
+	SearchMode               string         `gorm:"type:varchar(32);default:'semantic';comment:检索方式" json:"search_mode"`
+	RerankSemantic           bool           `gorm:"default:false;comment:语义是否Rerank" json:"rerank_semantic"`
+	RerankKeyword            bool           `gorm:"default:false;comment:关键词是否Rerank" json:"rerank_keyword"`
+	RerankHybrid             bool           `gorm:"default:false;comment:混合是否Rerank" json:"rerank_hybrid"`
+	RerankProviderSemantic   string         `gorm:"type:varchar(64);default:'';comment:语义Rerank供应商" json:"rerank_provider_semantic"`
+	RerankProviderKeyword    string         `gorm:"type:varchar(64);default:'';comment:关键词Rerank供应商" json:"rerank_provider_keyword"`
+	RerankProviderHybrid     string         `gorm:"type:varchar(64);default:'';comment:混合Rerank供应商" json:"rerank_provider_hybrid"`
+	Visibility               string         `gorm:"type:varchar(32);default:'private';comment:可见性 private/org" json:"visibility"`
+	Status                   string         `gorm:"type:varchar(50);default:'active';comment:状态" json:"status"`
+	EffectiveAt              *time.Time     `gorm:"comment:库级生效时间" json:"effective_at,omitempty"`
+	ExpireAt                 *time.Time     `gorm:"comment:库级过期时间" json:"expire_at,omitempty"`
+	Metadata                 JSONBMap       `gorm:"type:jsonb;comment:扩展元数据" json:"metadata"`
+	DocCount                 int            `gorm:"default:0;comment:文档数量" json:"doc_count"`
+	CreatedAt                time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt                time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt                gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (KnowledgeBase) TableName() string {
@@ -111,26 +103,26 @@ const (
 
 // Document 文档表
 type Document struct {
-	ID              string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	KnowledgeBaseID string         `gorm:"type:varchar(64);not null;index" json:"knowledge_base_id"`
-	UserID          string         `gorm:"type:varchar(64);not null;index" json:"user_id"`
-	Name            string         `gorm:"type:varchar(255);not null" json:"name"`
-	FileName        string         `gorm:"type:varchar(255)" json:"file_name"`               // 原始文件名
-	FileSize        int64          `gorm:"type:bigint" json:"file_size"`                     // 文件大小(bytes)
-	FileType        string         `gorm:"type:varchar(50)" json:"file_type"`                // pdf, txt, md, docx
-	FilePath        string         `gorm:"type:text" json:"file_path"`                       // 存储路径
-	Status          string         `gorm:"type:varchar(50);default:'pending'" json:"status"` // 解析流水：pending, processing, completed, failed
-	LifecycleStatus string         `gorm:"type:varchar(32);not null;default:'published';index:idx_doc_lifecycle" json:"lifecycle_status"` // draft/review/published/abolished
-	SecurityLevel   string         `gorm:"type:varchar(32);not null;default:'internal';index:idx_doc_security" json:"security_level"`     // public/internal/confidential/secret
-	EffectiveAt     *time.Time     `json:"effective_at,omitempty"`                           // 空=立即生效
-	ExpireAt        *time.Time     `json:"expire_at,omitempty"`                              // 空=不过期
-	Error           string         `gorm:"type:text" json:"error"`                           // 错误信息
-	ChunkCount      int            `gorm:"default:0" json:"chunk_count"`                     // 分块数量
-	VectorCount     int            `gorm:"default:0" json:"vector_count"`                    // 向量数量
-	Metadata        JSONBMap       `gorm:"type:jsonb" json:"metadata"`
-	CreatedAt       time.Time      `json:"created_at"`
-	UpdatedAt       time.Time      `json:"updated_at"`
-	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
+	ID              string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	KnowledgeBaseID string         `gorm:"type:varchar(64);not null;index;comment:知识库ID" json:"knowledge_base_id"`
+	UserID          string         `gorm:"type:varchar(64);not null;index;comment:用户ID" json:"user_id"`
+	Name            string         `gorm:"type:varchar(255);not null;comment:显示名" json:"name"`
+	FileName        string         `gorm:"type:varchar(255);comment:原始文件名" json:"file_name"`
+	FileSize        int64          `gorm:"type:bigint;comment:文件大小字节" json:"file_size"`
+	FileType        string         `gorm:"type:varchar(50);comment:文件类型" json:"file_type"`
+	FilePath        string         `gorm:"type:text;comment:存储路径" json:"file_path"`
+	Status          string         `gorm:"type:varchar(50);default:'pending';comment:解析状态" json:"status"`
+	LifecycleStatus string         `gorm:"type:varchar(32);not null;default:'published';index:idx_doc_lifecycle;comment:业务生命周期" json:"lifecycle_status"`
+	SecurityLevel   string         `gorm:"type:varchar(32);not null;default:'internal';index:idx_doc_security;comment:密级" json:"security_level"`
+	EffectiveAt     *time.Time     `gorm:"comment:生效时间" json:"effective_at,omitempty"`
+	ExpireAt        *time.Time     `gorm:"comment:过期时间" json:"expire_at,omitempty"`
+	Error           string         `gorm:"type:text;comment:错误信息" json:"error"`
+	ChunkCount      int            `gorm:"default:0;comment:分块数量" json:"chunk_count"`
+	VectorCount     int            `gorm:"default:0;comment:向量数量" json:"vector_count"`
+	Metadata        JSONBMap       `gorm:"type:jsonb;comment:扩展元数据" json:"metadata"`
+	CreatedAt       time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt       time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt       gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 // SecurityLevelRank 密级排序：数值越大越敏感

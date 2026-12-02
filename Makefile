@@ -1,4 +1,4 @@
-.PHONY: build run test clean dev lint fmt
+.PHONY: build run test clean dev lint fmt init-db migrate
 
 # Binary name
 BINARY_NAME=server
@@ -55,9 +55,14 @@ build-linux:
 docker-build:
 	docker build -t cogniforge:latest -f docker/Dockerfile .
 
-# Run database migrations (placeholder)
+# 空机建库 + 扩展：实质是跑 scripts/*.sql（表结构仍靠启动 AutoMigrate）
+init-db:
+	./scripts/init-db.sh
+
+# 表结构：启动时 GORM AutoMigrate；注释：model gorm comment + ApplyTableComments
 migrate:
-	@echo "Migrations handled via GORM AutoMigrate on startup"
+	@echo "1) 空机先跑 SQL: scripts/pgsql/01-create-database.sql → 02-extensions.sql（或 make init-db）"
+	@echo "2) 表与注释: 启动服务（AutoMigrate + ApplyTableComments）"
 
 # Help
 help:
@@ -67,6 +72,8 @@ help:
 	@echo "  test           - Run tests"
 	@echo "  test-coverage  - Run tests with coverage report"
 	@echo "  dev            - Run in development mode"
+	@echo "  init-db        - CREATE DATABASE + vector/uuid-ossp (Docker pgsql)"
+	@echo "  migrate        - 说明：表由启动 AutoMigrate 创建"
 	@echo "  clean          - Clean build artifacts"
 	@echo "  fmt            - Format code"
 	@echo "  lint           - Run linter"

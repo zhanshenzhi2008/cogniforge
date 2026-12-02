@@ -12,14 +12,14 @@ import (
 
 // Permission 权限点表
 type Permission struct {
-	ID        string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	Code      string         `gorm:"type:varchar(100);not null;uniqueIndex" json:"code"` // 权限代码（如：user:create, role:edit）
-	Name      string         `gorm:"type:varchar(255);not null" json:"name"`             // 权限名称
-	Group     string         `gorm:"type:varchar(100)" json:"group"`                     // 分组（如：用户管理、角色管理）
-	Desc      string         `gorm:"type:text" json:"description"`                       // 描述
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	ID        string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	Code      string         `gorm:"type:varchar(100);not null;uniqueIndex;comment:权限代码" json:"code"`
+	Name      string         `gorm:"type:varchar(255);not null;comment:权限名称" json:"name"`
+	Group     string         `gorm:"type:varchar(100);comment:分组" json:"group"`
+	Desc      string         `gorm:"type:text;comment:描述" json:"description"`
+	CreatedAt time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (Permission) TableName() string {
@@ -28,17 +28,17 @@ func (Permission) TableName() string {
 
 // Role 角色表
 type Role struct {
-	ID               string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	Name             string         `gorm:"type:varchar(100);not null" json:"name"`             // 角色名称
-	Code             string         `gorm:"type:varchar(100);not null;uniqueIndex" json:"code"` // 角色代码（如：admin, user）
-	Description      string         `gorm:"type:text" json:"description"`                       // 描述
-	IsSystem         bool           `gorm:"default:false" json:"is_system"`                     // 是否系统预置角色（不可删除）
-	IsDefault        bool           `gorm:"default:false" json:"is_default"`                    // 是否默认角色
-	MaxSecurityLevel string         `gorm:"type:varchar(32);default:''" json:"max_security_level"` // 最高可访问知识密级；空=不限制（按 secret）
-	Permissions      string         `gorm:"type:text" json:"-"`                                 // 权限列表（缓存用，不直接查询）
-	CreatedAt        time.Time      `json:"created_at"`
-	UpdatedAt        time.Time      `json:"updated_at"`
-	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`
+	ID               string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	Name             string         `gorm:"type:varchar(100);not null;comment:角色名称" json:"name"`
+	Code             string         `gorm:"type:varchar(100);not null;uniqueIndex;comment:角色代码" json:"code"`
+	Description      string         `gorm:"type:text;comment:描述" json:"description"`
+	IsSystem         bool           `gorm:"default:false;comment:是否系统预置" json:"is_system"`
+	IsDefault        bool           `gorm:"default:false;comment:是否默认角色" json:"is_default"`
+	MaxSecurityLevel string         `gorm:"type:varchar(32);default:'';comment:最高可访问知识密级" json:"max_security_level"`
+	Permissions      string         `gorm:"type:text;comment:权限列表缓存" json:"-"`
+	CreatedAt        time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt        time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt        gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (Role) TableName() string {
@@ -47,11 +47,11 @@ func (Role) TableName() string {
 
 // RolePermission 角色权限关联表（多对多）
 type RolePermission struct {
-	ID           string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	RoleID       string         `gorm:"type:varchar(64);not null;index" json:"role_id"`
-	PermissionID string         `gorm:"type:varchar(64);not null;index" json:"permission_id"`
-	CreatedAt    time.Time      `json:"created_at"`
-	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+	ID           string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	RoleID       string         `gorm:"type:varchar(64);not null;index;comment:角色ID" json:"role_id"`
+	PermissionID string         `gorm:"type:varchar(64);not null;index;comment:权限ID" json:"permission_id"`
+	CreatedAt    time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	DeletedAt    gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (RolePermission) TableName() string {

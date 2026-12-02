@@ -8,13 +8,14 @@ import (
 	"github.com/joho/godotenv"
 
 	"cogniforge/internal/app/auth"
+	apprbac "cogniforge/internal/app/rbac"
+	"cogniforge/internal/app/router"
+	"cogniforge/internal/gateway/middleware"
 	"cogniforge/internal/infra/config"
 	"cogniforge/internal/infra/crypto"
 	"cogniforge/internal/infra/database"
 	"cogniforge/internal/infra/logger"
-	"cogniforge/internal/gateway/middleware"
 	"cogniforge/internal/model"
-	"cogniforge/internal/app/router"
 	"cogniforge/internal/shared/util"
 )
 
@@ -81,6 +82,9 @@ func main() {
 		slog.Error("failed to migrate database", "error", err)
 		return
 	}
+	if err := model.ApplyTableComments(db); err != nil {
+		slog.Warn("apply table comments failed", "error", err)
+	}
 
 	// 初始化默认 AI 供应商
 	if err := model.InitDefaultProviders(db); err != nil {
@@ -90,15 +94,13 @@ func main() {
 		slog.Warn("failed to restore DeepSeek chat default", "error", err)
 	}
 
-	// 初始化默认管理员
+	// 初始化默认管理员（仅空库）
 	authHandler := auth.NewAuthHandler()
 	authHandler.InitDefaultAdmin()
 
-	// 初始化默认角色和权限
-	// 注意：rbac.NewRBACHandler().InitDefaultRoles() 已由 auth.InitDefaultAdmin() 内部调用
-	// 如需单独调用，可取消下面注释
-	// rbacHandler := rbac.NewRBACHandler()
-	// rbacHandler.InitDefaultRoles()
+	// 初始化默认角色和权限（仅 roles 表为空时）
+	rbacHandler := apprbac.NewRBACHandler()
+	rbacHandler.InitDefaultRoles()
 
 	// 初始化 GeoIP 数据库
 	if err := util.InitGeoIP(util.DefaultGeoIPPath()); err != nil {

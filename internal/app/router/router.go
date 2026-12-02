@@ -66,6 +66,7 @@ func SetupRoutes(r *gin.Engine, cfg *config.Config, db *gorm.DB) {
 		&model.Document{},
 		&model.SecurityAuditLog{},
 	)
+	_ = model.ApplyTableComments(db)
 	providerSvc.RepairVendorLabels()
 	providerSvc.RefreshCache()
 	providerHandler := appprovider.NewHandler(providerSvc)

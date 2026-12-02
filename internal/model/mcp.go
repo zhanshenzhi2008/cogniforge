@@ -12,17 +12,17 @@ import (
 
 // McpServer MCP Server 配置表（阶段十五 15.1）
 type McpServer struct {
-	ID         string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	UserID     string         `gorm:"type:varchar(64);not null;index" json:"user_id"`
-	Name       string         `gorm:"type:varchar(255)" json:"name"`                  // 显示名，如"网页抓取"
-	Type       string         `gorm:"type:varchar(50)" json:"type"`                  // "built-in" | "http"
-	URL        string         `gorm:"type:varchar(500)" json:"url"`                  // HTTP URL（built-in 留空）
-	AuthHeader string         `gorm:"type:varchar(500)" json:"auth_header"`           // 可选：Authorization header
-	Enabled    bool           `gorm:"default:true" json:"enabled"`
-	Metadata   JSONBMap       `gorm:"type:jsonb" json:"metadata"`                    // 扩展配置
-	CreatedAt  time.Time      `json:"created_at"`
-	UpdatedAt  time.Time      `json:"updated_at"`
-	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+	ID         string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	UserID     string         `gorm:"type:varchar(64);not null;index;comment:用户ID" json:"user_id"`
+	Name       string         `gorm:"type:varchar(255);comment:显示名" json:"name"`
+	Type       string         `gorm:"type:varchar(50);comment:类型 built-in/http" json:"type"`
+	URL        string         `gorm:"type:varchar(500);comment:HTTP地址 built-in留空" json:"url"`
+	AuthHeader string         `gorm:"type:varchar(500);comment:Authorization头" json:"auth_header"`
+	Enabled    bool           `gorm:"default:true;comment:是否启用" json:"enabled"`
+	Metadata   JSONBMap       `gorm:"type:jsonb;comment:扩展配置" json:"metadata"`
+	CreatedAt  time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt  time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt  gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (McpServer) TableName() string {
@@ -31,10 +31,10 @@ func (McpServer) TableName() string {
 
 // AgentMcpServer Agent 与 MCP Server 关联表
 type AgentMcpServer struct {
-	AgentID  string `gorm:"primaryKey;type:varchar(64)" json:"agent_id"`
-	ServerID string `gorm:"primaryKey;type:varchar(64)" json:"server_id"`
-	Enabled  bool   `gorm:"default:true" json:"enabled"`
-	Priority int    `gorm:"default:0" json:"priority"` // 工具优先级
+	AgentID  string `gorm:"primaryKey;type:varchar(64);comment:AgentID" json:"agent_id"`
+	ServerID string `gorm:"primaryKey;type:varchar(64);comment:MCP ServerID" json:"server_id"`
+	Enabled  bool   `gorm:"default:true;comment:是否启用" json:"enabled"`
+	Priority int    `gorm:"default:0;comment:工具优先级" json:"priority"`
 }
 
 func (AgentMcpServer) TableName() string {

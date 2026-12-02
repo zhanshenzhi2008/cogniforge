@@ -64,34 +64,34 @@ func (j PromptVarDefs) Value() (driver.Value, error) {
 // Prompt 提示词资产（无独立编码；对人只展示 name。同一用户下 name 唯一。）
 // 来源：手建 / Agent / Skill；同一用户同一来源只对应一条资产（再导入发新版本，不加 (2)）。
 type Prompt struct {
-	ID               string         `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	UserID           string         `gorm:"type:varchar(64);not null;uniqueIndex:uk_prompts_user_name;uniqueIndex:uk_prompts_user_source,priority:1" json:"user_id"`
-	Name             string         `gorm:"type:varchar(255);not null;uniqueIndex:uk_prompts_user_name" json:"name"`
-	Description      string         `gorm:"type:text" json:"description"`
-	SourceType       string         `gorm:"type:varchar(32);not null;default:'manual';uniqueIndex:uk_prompts_user_source,priority:2" json:"source_type"`
-	SourceID         *string        `gorm:"type:varchar(64);uniqueIndex:uk_prompts_user_source,priority:3" json:"source_id,omitempty"` // Agent/Skill id；手建为 null（可多条）
-	SourceName       string         `gorm:"type:varchar(255)" json:"source_name,omitempty"`                                           // 来源展示名快照
-	CurrentVersionID string         `gorm:"type:varchar(64)" json:"current_version_id"`
-	Variables        PromptVarDefs  `gorm:"type:jsonb" json:"variables"` // 声明式变量
-	Tags             JSONBArray     `gorm:"type:jsonb" json:"tags"`
-	CreatedAt        time.Time      `json:"created_at"`
-	UpdatedAt        time.Time      `json:"updated_at"`
-	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`
+	ID               string         `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	UserID           string         `gorm:"type:varchar(64);not null;uniqueIndex:uk_prompts_user_name;uniqueIndex:uk_prompts_user_source,priority:1;comment:用户ID" json:"user_id"`
+	Name             string         `gorm:"type:varchar(255);not null;uniqueIndex:uk_prompts_user_name;comment:名称" json:"name"`
+	Description      string         `gorm:"type:text;comment:描述" json:"description"`
+	SourceType       string         `gorm:"type:varchar(32);not null;default:'manual';uniqueIndex:uk_prompts_user_source,priority:2;comment:来源类型" json:"source_type"`
+	SourceID         *string        `gorm:"type:varchar(64);uniqueIndex:uk_prompts_user_source,priority:3;comment:来源Agent/SkillID" json:"source_id,omitempty"`
+	SourceName       string         `gorm:"type:varchar(255);comment:来源展示名快照" json:"source_name,omitempty"`
+	CurrentVersionID string         `gorm:"type:varchar(64);comment:当前版本ID" json:"current_version_id"`
+	Variables        PromptVarDefs  `gorm:"type:jsonb;comment:声明式变量" json:"variables"`
+	Tags             JSONBArray     `gorm:"type:jsonb;comment:标签" json:"tags"`
+	CreatedAt        time.Time      `gorm:"comment:创建时间" json:"created_at"`
+	UpdatedAt        time.Time      `gorm:"comment:更新时间" json:"updated_at"`
+	DeletedAt        gorm.DeletedAt `gorm:"index;comment:软删时间" json:"-"`
 }
 
 func (Prompt) TableName() string { return "prompts" }
 
 // PromptVersion 提示词版本（draft → published → archived；current 指向已发布版）
 type PromptVersion struct {
-	ID          string     `gorm:"primaryKey;type:varchar(64)" json:"id"`
-	PromptID    string     `gorm:"type:varchar(64);not null;index:idx_prompt_versions_prompt_id" json:"prompt_id"`
-	UserID      string     `gorm:"type:varchar(64);not null;index:idx_prompt_versions_user_id" json:"user_id"`
-	Version     int        `gorm:"not null;default:1" json:"version"`
-	Status      string     `gorm:"type:varchar(32);not null;default:'published';index:idx_prompt_ver_status" json:"status"`
-	Content     string     `gorm:"type:text;not null" json:"content"`
-	Changelog   string     `gorm:"type:text" json:"changelog"`
-	PublishedAt *time.Time `json:"published_at,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID          string     `gorm:"primaryKey;type:varchar(64);comment:主键" json:"id"`
+	PromptID    string     `gorm:"type:varchar(64);not null;index:idx_prompt_versions_prompt_id;comment:提示词ID" json:"prompt_id"`
+	UserID      string     `gorm:"type:varchar(64);not null;index:idx_prompt_versions_user_id;comment:用户ID" json:"user_id"`
+	Version     int        `gorm:"not null;default:1;comment:版本号" json:"version"`
+	Status      string     `gorm:"type:varchar(32);not null;default:'published';index:idx_prompt_ver_status;comment:状态" json:"status"`
+	Content     string     `gorm:"type:text;not null;comment:正文" json:"content"`
+	Changelog   string     `gorm:"type:text;comment:变更说明" json:"changelog"`
+	PublishedAt *time.Time `gorm:"comment:发布时间" json:"published_at,omitempty"`
+	CreatedAt   time.Time  `gorm:"comment:创建时间" json:"created_at"`
 }
 
 func (PromptVersion) TableName() string { return "prompt_versions" }

@@ -398,12 +398,15 @@ func (s *Service) SetDefaultFor(id string, purpose string, actor Actor, personal
 		return s.repo.SetPreferredProvider(actor.UserID, purpose, id)
 	}
 
-	// 全站默认：仅 public
+	// 全站默认须 public：管理员点「设为全站默认」时，私有配置自动改为公开（否则只能报错）
 	if p.Scope != model.ProviderScopePublic && p.Scope != "" {
-		return fmt.Errorf("%w: site default must be public", ErrProviderBadRequest)
+		p.Scope = model.ProviderScopePublic
+		if err := s.repo.Update(p); err != nil {
+			return err
+		}
 	}
 	if !p.IsEnabled {
-		return fmt.Errorf("%w: provider must be enabled", ErrProviderBadRequest)
+		return fmt.Errorf("%w: 请先启用该供应商再设为全站默认", ErrProviderBadRequest)
 	}
 	if purpose == model.CapEmbedding {
 		if err := s.repo.SetDefaultEmbedding(id); err != nil {

@@ -8,11 +8,13 @@
 1. **线上冒烟勾选：工作流审批路径（W3）+ 智能体工作室（A1–A12）**  
    - **状态**：blocked  
    - **原因**：清单与修复已就绪（见 `docs/06-devops/01-deployment.md`），需在已部署环境由人工逐项勾选；非代码缺口  
+   - **阻塞（2026-12-02 重装后核验）**：四容器 healthy、uploads 已挂载；但 `ai_providers` **12 条密钥全空且均未启用**，无可用 LLM → W3/A1–A12 无法开跑；业务表 `agents/workflows/knowledge_bases` 均为 0（需重搭样例）  
    - **完成定义**：运维文档两处清单从「待线上勾选」改为通过，并回写本条 complete
 
 2. **生产验收：Playground / Agent PDF 附件问答**  
    - **状态**：blocked（部分依赖运维）  
    - **原因**：依赖线上向量默认供应商、uploads 挂载与 RAG 健康；开发计划仍留「人工验收」未勾  
+   - **阻塞（2026-12-02 核验）**：uploads 挂载 OK；AI `/health` 报 `"rag":false`；无向量默认（`is_default_embedding` 全 false）且密钥全空 → PDF 入库/问答尚不可验  
    - **完成定义**：固定样例 PDF 可问可答；失败原因记入 known-issues 或本 roadmap，而不是静默挂起
 
 3. ~~**Crawl4AI 真容器（切片 2）**~~  
@@ -38,6 +40,9 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- 模型页：对话/向量默认下拉 + 工具分区 + 连通性（2026-12-02）— [`specs/2026-12-02-models-default-affordance/`](./2026-12-02-models-default-affordance/)
+- 全站默认：私有供应商自动改公开；种子显式 public（2026-12-02）— [`specs/2026-12-02-site-default-public/`](./2026-12-02-site-default-public/)
+- 空库供应商种子去掉 Jina/Firecrawl/Rerank 模板（需用手动添加）（2026-12-02）— [`specs/2026-12-02-trim-provider-seeds/`](./2026-12-02-trim-provider-seeds/)
 - 空机建库纯 SQL + GORM 表/列 COMMENT（`scripts/pgsql/*.sql` + model comment）（2026-12-02）— [`specs/2026-12-02-db-init-comments/`](./2026-12-02-db-init-comments/)
 - code_execute 自定义 seccomp（钉 moby default 基线）（2026-11-29）
 - code_execute 沙箱镜像 CD（`cogniforge-sandbox` GHCR）（2026-11-29）

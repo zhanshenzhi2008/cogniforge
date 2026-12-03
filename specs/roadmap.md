@@ -23,12 +23,16 @@
 
 ## Next
 
-- （暂空：Now 两项仍为线上冒烟/PDF 验收 blocked；有新行为缺口再挂）
+- **Agent 会话沙箱（虚拟机第一档）**  
+  - **状态**：specced  
+  - **规格**：[`specs/2026-12-03-agent-session-sandbox/`](./2026-12-03-agent-session-sandbox/)  
+  - **做法**：复用现有 `code_execute` Docker（无外网 / 128m / 0.5 CPU）；会话级挂载工作区 + Agent 开关；**不新购机器**  
+  - **完成定义**：工作室可开关；同会话多次执行可读写同一目录；并发上限与 `CODE_EXECUTE_DISABLED` 可用
 
 ## Later
 
 - 知识库真·部门 / 组织成员 ACL（本轮 `org` 仅为全站登录用户可读）
-- 工作室 **虚拟机运行时**（套餐门禁 + 沙箱；UI 占位已做）
+- ~~工作室虚拟机运行时（笼统占位）~~ → 第一档见 Next「会话沙箱」；完整桌面 / Firecracker / 按套餐云机仍属 Later
 - 云端 TTS / ASR（浏览器 TTS/STT 已做）
 - 发布渠道：公开免登、IM 真接入（现为文案/占位）
 - GroupChat、A2A、跨租户 Agent 市场

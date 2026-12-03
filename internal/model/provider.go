@@ -178,29 +178,18 @@ var DefaultProviders = []AIProvider{
 		Priority:       5,
 		Status:         "active",
 	},
+	// 网页抓取（Jina Reader / Firecrawl）不进种子；Jina 向量与 Rerank 是真模型 API，进种子。
 	{
-		ID:           "jina",
-		Provider:     string(ProviderJina),
-		Name:         "Jina Reader",
-		BaseURL:      "https://r.jina.ai",
-		DefaultModel: "",
-		Capabilities: CapWebFetch,
-		IsEnabled:    false,
-		IsDefault:    false,
-		Priority:     80,
-		Status:       "active",
-	},
-	{
-		ID:           "firecrawl",
-		Provider:     string(ProviderFirecrawl),
-		Name:         "Firecrawl",
-		BaseURL:      "https://api.firecrawl.dev",
-		DefaultModel: "",
-		Capabilities: CapWebFetch,
-		IsEnabled:    false,
-		IsDefault:    false,
-		Priority:     85,
-		Status:       "active",
+		ID:             "jina-embed",
+		Provider:       string(ProviderJina),
+		Name:           "Jina Embeddings",
+		BaseURL:        "https://api.jina.ai/v1",
+		EmbeddingModel: "jina-embeddings-v3",
+		Capabilities:   CapEmbedding,
+		IsEnabled:      false,
+		IsDefault:      false,
+		Priority:       88,
+		Status:         "active",
 	},
 	{
 		ID:           "jina-rerank",
@@ -276,6 +265,8 @@ func ProviderWritableBy(p *AIProvider, userID string, isAdmin bool) bool {
 // InitDefaultProviders 初始化默认供应商记录（如果不存在）
 func InitDefaultProviders(db *gorm.DB) error {
 	for _, p := range DefaultProviders {
+		// 列默认是 private；系统种子必须显式 public，否则管理员无法设「全站默认」
+		p.Scope = ProviderScopePublic
 		var existing AIProvider
 		err := db.Where("id = ?", p.ID).First(&existing).Error
 		if err == gorm.ErrRecordNotFound {

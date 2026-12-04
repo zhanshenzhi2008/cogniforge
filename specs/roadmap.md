@@ -44,6 +44,7 @@
 
 ## Recently complete（便于对照，不占 Now 名额）
 
+- Team 加固：`max_steps` 计 LLM、交接后工人无 delegate、预览 `cogniforge.progress` + 时间线（2026-12-03）— [`specs/2026-12-03-team-hardening/`](./2026-12-03-team-hardening/)
 - 模型页：对话/向量默认下拉 + 工具分区 + 连通性（2026-12-02）— [`specs/2026-12-02-models-default-affordance/`](./2026-12-02-models-default-affordance/)
 - 全站默认：私有供应商自动改公开；种子显式 public（2026-12-02）— [`specs/2026-12-02-site-default-public/`](./2026-12-02-site-default-public/)
 - 空库供应商种子去掉 Jina/Firecrawl/Rerank 模板（需用手动添加）（2026-12-02）— [`specs/2026-12-02-trim-provider-seeds/`](./2026-12-02-trim-provider-seeds/)

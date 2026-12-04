@@ -25,8 +25,22 @@ func TestHandoffPingPongBlocked(t *testing.T) {
 	require.Contains(t, err.Error(), "ping-pong")
 }
 
-func TestMaxSteps(t *testing.T) {
+func TestMaxStepsCountsLLMOnly(t *testing.T) {
 	s := NewRunState("team-1", "a", "goal", 8, 2)
+	// handoff / delegate 不占 max_steps
+	require.NoError(t, s.RecordDelegate("w1", "task", "ok"))
+	require.NoError(t, s.Handoff("b", "switch"))
+	require.Equal(t, 0, s.StepCount)
+
+	require.NoError(t, s.CanStep())
+	s.IncStep()
+	require.NoError(t, s.CanStep())
+	s.IncStep()
+	require.Error(t, s.CanStep())
+}
+
+func TestMaxDepthOnDelegate(t *testing.T) {
+	s := NewRunState("team-1", "a", "goal", 2, 40)
 	require.NoError(t, s.RecordDelegate("w1", "task", "ok"))
 	require.NoError(t, s.RecordDelegate("w2", "task", "ok"))
 	require.Error(t, s.RecordDelegate("w3", "task", "ok"))

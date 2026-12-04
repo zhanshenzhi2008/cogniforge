@@ -15,9 +15,16 @@ import (
 	"cogniforge/internal/runtime/chat"
 )
 
+// TeamChatClient 小队编排所需的最小 LLM 面（*chat.ChatService 满足）
+type TeamChatClient interface {
+	Chat(req *chat.ChatRequest) (*chat.ChatResponse, error)
+	ChatWithTools(req *chat.ChatRequest, toolExecutor chat.ToolExecutor) (*chat.ChatResponse, error)
+	ChatCollectStream(ctx context.Context, req *chat.ChatRequest, onDelta func(string)) (*chat.StreamCollectResult, error)
+}
+
 // ChatDeps 小队对话依赖（由 app 层注入）
 type ChatDeps struct {
-	ChatSvc *chat.ChatService
+	ChatSvc TeamChatClient
 	MCP     *mcp.Registry
 	DB      *gorm.DB
 	Skill   *skill.Service
@@ -77,9 +84,7 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 		AgentID:  ag.ID,
 	}
 	chat.InjectMCPTools(svcReq, d.MCP, []string(ag.Tools), userID)
-	if isSupervisor || t.Mode == model.TeamModeHandoff || t.Mode == model.TeamModeSupervisor {
-		svcReq.Tools = append(svcReq.Tools, OrchestrationToolSpecs()...)
-	}
+	svcReq.Tools = append(svcReq.Tools, OrchestrationToolsFor(t, state.ActiveAgentID)...)
 
 	exec := &compositeExecutor{
 		deps:   d,
@@ -87,6 +92,10 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 		team:   t,
 		state:  state,
 		inner:  chat.NewMCPToolExecutor(d.MCP),
+	}
+
+	if err := state.CanStep(); err != nil {
+		return nil, err
 	}
 
 	var resp *chat.ChatResponse
@@ -107,6 +116,7 @@ func (d *ChatDeps) RunChat(ctx context.Context, userID string, t *model.AgentTea
 	if err != nil {
 		return nil, err
 	}
+	state.IncStep()
 	return &ChatResult{Response: resp, RunState: state}, nil
 }
 
@@ -455,17 +465,23 @@ func (e *compositeExecutor) runWorker(workerID, task string) (string, error) {
 		AgentID: ag.ID,
 	}
 	chat.InjectMCPTools(req, e.deps.MCP, []string(ag.Tools), e.userID)
+	// 隔离工人：永不注入编排工具
+	if err := e.state.CanStep(); err != nil {
+		return "", err
+	}
 	if len(req.Tools) > 0 {
 		resp, err := e.deps.ChatSvc.ChatWithTools(req, chat.NewMCPToolExecutor(e.deps.MCP))
 		if err != nil {
 			return "", fmt.Errorf("工人执行失败: %w", err)
 		}
+		e.state.IncStep()
 		return extractAssistantText(resp), nil
 	}
 	resp, err := e.deps.ChatSvc.Chat(req)
 	if err != nil {
 		return "", fmt.Errorf("工人执行失败: %w", err)
 	}
+	e.state.IncStep()
 	return extractAssistantText(resp), nil
 }
 

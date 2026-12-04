@@ -195,6 +195,9 @@ func (h *Handler) Chat(c *gin.Context) {
 	var runErr error
 	if req.Stream {
 		rtchat.PrepareSSEHeaders(c)
+		deps.OnProgress = func(message string) {
+			rtchat.WriteSSEProgress(c, gin.H{"message": message})
+		}
 		result, runErr = deps.RunChat(c.Request.Context(), userID, t, req.Messages, req.Goal, prior, func(delta string) {
 			rtchat.WriteSSEContentDelta(c, "", delta)
 		})

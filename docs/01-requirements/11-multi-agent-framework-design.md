@@ -4,6 +4,7 @@
 
 | 日期 | 版本 | 变更摘要 | 负责人 |
 |------|------|----------|--------|
+| 2026-12-03 | v0.18 | 加固：max_steps=LLM、交接后工人无 delegate、预览 cogniforge.progress | orjrs |
 | 2026-11-28 | v0.17 | Web：备用工人从成员多选 | orjrs |
 | 2026-11-28 | v0.16 | 工人失败自动换人：worker_auto_handoff + fallback 名单 | orjrs |
 | 2026-11-27 | v0.15 | Team 节点亦写入/接 last_agent_content | orjrs |
@@ -21,6 +22,13 @@
 | 2026-11-23 | v0.3 | M2 起步：POST /teams/:id/chat + delegate/handoff 工具 | orjrs |
 | 2026-11-23 | v0.2 | M1 起步：agent_teams 表 + Team CRUD + RunState/handoff 原语 | orjrs |
 | 2026-11-23 | v0.1 | 立项：模式分层、与现有工作流关系、参考来源、分期不做清单 | orjrs |
+
+## [变更] Team 加固（2026-12-03）
+
+- **变更原因**：审计：`max_steps` 未按 LLM 计；Supervisor 交接后工人仍可 delegate；预览无过程 SSE
+- **已落地**：LLM 路径 `CanStep`/`IncStep`；`OrchestrationToolsFor`；SSE `cogniforge.progress`；Web 协作时间线 + Pipeline 预览口径
+- **规格**：`specs/2026-12-03-team-hardening/`
+- **代码**：`orchestration/team/{state,tools,chat}.go`、`runtime/chat` WriteSSEProgress、`app/team`；跨仓 `useTeams` / `pages/teams`
 
 ## [变更] 备用工人成员多选（2026-11-28）
 
@@ -435,4 +443,4 @@ POST       /api/v1/teams/:id/run       # 非对话任务型（可选，可与 wo
 | 工人失败 | **回传主管**；可选瞬时同人重试；超限额整 run 失败；自动换人默认关 |
 | 一期模式 | Pipeline 说清楚 + Supervisor；Handoff 紧随 |
 | 参考主轴 | LangGraph 状态图思想、OpenAI Handoff、Anthropic Orchestrator–Workers |
-| 代码 | M1–M4 主干 + `/run` + 画布 `team` + 一键成图/扇出 + 自动换人已落地；独立 SSE 仍可后续 |
+| 代码 | M1–M4 主干 + `/run` + 画布 `team` + 一键成图/扇出 + 自动换人已落地；预览协作进度走 `cogniforge.progress`（2026-12-03） |

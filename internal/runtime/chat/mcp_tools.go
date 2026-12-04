@@ -151,6 +151,18 @@ func WriteSSEMeta(c *gin.Context, meta map[string]any) {
 	}
 }
 
+// WriteSSEProgress 写入 Team 预览协作进度（delegate / handoff / 换人）
+func WriteSSEProgress(c *gin.Context, progress map[string]any) {
+	if len(progress) == 0 {
+		return
+	}
+	b, _ := json.Marshal(progress)
+	_, _ = c.Writer.Write([]byte("event: cogniforge.progress\ndata: " + string(b) + "\n\n"))
+	if f, ok := c.Writer.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 // WriteSSEDONE 结束 SSE
 func WriteSSEDONE(c *gin.Context) {
 	_, _ = c.Writer.Write([]byte("data: [DONE]\n\n"))

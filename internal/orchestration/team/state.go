@@ -108,7 +108,7 @@ func (s *RunState) IncStep() {
 	}
 }
 
-// Handoff 显式交棒；校验深度与连续来回
+// Handoff 显式交棒；校验深度与连续来回（不占 max_steps；步数只计 LLM）
 func (s *RunState) Handoff(toAgentID, reason string) error {
 	if s == nil {
 		return fmt.Errorf("run state is nil")
@@ -118,9 +118,6 @@ func (s *RunState) Handoff(toAgentID, reason string) error {
 	}
 	if toAgentID == s.ActiveAgentID {
 		return fmt.Errorf("handoff: already active agent %s", toAgentID)
-	}
-	if err := s.CanStep(); err != nil {
-		return err
 	}
 	if len(s.HandoffHistory) >= s.MaxDepth {
 		return fmt.Errorf("handoff: exceeded max_depth (%d)", s.MaxDepth)
@@ -143,20 +140,16 @@ func (s *RunState) Handoff(toAgentID, reason string) error {
 		At:          time.Now().UTC(),
 	})
 	s.ActiveAgentID = toAgentID
-	s.IncStep()
 	return nil
 }
 
-// RecordDelegate 记录一次委派（深度计入 handoff+delegate 总量上限用 MaxDepth 近似）
+// RecordDelegate 记录一次委派（深度 = handoff+delegate，用 MaxDepth；不占 max_steps）
 func (s *RunState) RecordDelegate(workerID, task, resultSummary string) error {
 	if s == nil {
 		return fmt.Errorf("run state is nil")
 	}
 	if workerID == "" {
 		return fmt.Errorf("delegate: worker_agent_id required")
-	}
-	if err := s.CanStep(); err != nil {
-		return err
 	}
 	depth := len(s.HandoffHistory) + len(s.DelegateHistory)
 	if depth >= s.MaxDepth {
@@ -168,7 +161,6 @@ func (s *RunState) RecordDelegate(workerID, task, resultSummary string) error {
 		ResultSummary: resultSummary,
 		At:            time.Now().UTC(),
 	})
-	s.IncStep()
 	return nil
 }
 
